@@ -1,0 +1,31 @@
+--- a/host/window.cpp
++++ b/host/window.cpp
+@@ -363,7 +363,7 @@
+ Sint16 raw_axis(int control, int value) {
+     // the game controller layer maps a trigger's whole joystick range onto 0..32767, so a trigger at rest is the joystick minimum
+     if (control == SDL_CONTROLLER_AXIS_TRIGGERLEFT || control == SDL_CONTROLLER_AXIS_TRIGGERRIGHT)
+-        return static_cast<Sint16>(std::clamp(value * 2 - 32768, -32768, 32767));
++        return static_cast<Sint16>(value >= 32767 ? 32767 : std::max(value, 0) * 2 - 32768);
+     return static_cast<Sint16>(std::clamp(value, -32768, 32767));
+ }
+ 
+--- a/host/pad_test.cpp
++++ b/host/pad_test.cpp
+@@ -140,7 +140,7 @@
+ }
+ 
+ // a trigger value as the game controller layer gives it (0..32767) set on the virtual joystick's whole range
+-void trigger(int n, SDL_GameControllerAxis a, int value) { axis(n, a, std::min(value * 2 - 32768, 32767)); }
++void trigger(int n, SDL_GameControllerAxis a, int value) { axis(n, a, value >= 32767 ? 32767 : std::max(value, 0) * 2 - 32768); }
+ 
+ struct Expect {
+     SDL_GameControllerButton sdl;
+@@ -352,7 +352,7 @@
+             const bool down = value > 2000;
+             const int want = down ? std::max(1, value * 255 / 32767) : 0;
+             const int got = a[index];
+-            check(buttons(a) == (down ? (1u << bit) : 0u) && std::abs(got - want) <= 2, "%s at %5d: %s, pressure %3d (expected about %d)", name, value,
++            check(buttons(a) == (down ? (1u << bit) : 0u) && (value == 32767 ? got == 255 : std::abs(got - want) <= 2), "%s at %5d: %s, pressure %3d (expected about %d)", name, value,
+                   (buttons(a) >> bit) & 1u ? "pressed" : "not pressed", got, want);
+         }
+         trigger(0, sdl, 0);

@@ -17,7 +17,8 @@ The inspector reads SYSTEM.CNF, the boot executable, BUILD.TOC, BUILD.DAT and MO
 
 ## Options and limitations
 
-- Use `-ControllerLayout classic`, `racing-triggers` or `wheel`. The trigger layout maps RT and LT to pressure on Cross and Square. Face buttons remain available. Physical adaptive resistance is pending.
+- For windowed or full-screen play, use `-VSync Auto` (default), `-VSync On` (FIFO) or `-VSync Off` (immediate if supported). Check `[gpu] presenting with` in the runner log for the actual mode. The game keeps its original PAL or NTSC speed limit in all three modes. Headless checks do not exercise VSync.
+- Use `-ControllerLayout classic`, `racing-triggers` or `wheel`. The trigger layout maps RT and LT to pressure on Cross and Square. Face buttons remain available. For the original R2 or L2 action, hold Back (View) and press RB or LB within 300 ms. Release both to return to the normal bumper controls. Tap Back alone for Select. Physical adaptive resistance is pending.
 - F6 calibrates the wheel and pedals. Leave physical output disabled. For simulated PS2 USB feedback, set `$env:PS2_WHEEL_FFB = 'trace'` before launching with the wheel layout. This records requests without driving the motor.
 - `-WindowSize 3440x1440`, `-Fullscreen`, `-Widescreen` and `-RenderScale 1` through `4` are separate controls. Widescreen requests 16:9. Wider windows retain the picture aspect. Expanded horizontal FOV is pending.
 - The player directory defaults to `local/player`. Use a separate `-DataDirectory` for tests. The opening warm-up uses temporary state. Only the SLUS-21236 1.00 opening currently has a test route. Other revisions use live compilation.
@@ -50,8 +51,12 @@ Windows x64, NVIDIA RTX 4070, headless Vulkan, 1×. These checks cover the suppl
 
 Setup and unattended captures now start up to two VU compiler jobs at normal priority. Raising the priority of a compiler wrapper after launch can leave its child processes at low priority. Interactive play keeps the backend defaults.
 
+### Presentation smoke test
+
+A windowed 1280×720 Vulkan launch on the RTX 4070 reached the 200-frame limit with VSync On at 1× (FIFO). The runner log confirmed the requested presentation mode. This short run does not measure race performance or audio sync.
+
 ### Release checks still open
 
-- The virtual checks passed 62 classic, 64 racing, 22 wheel, 42 feedback and 38 motor assertions. Test partial throttle, braking, calibration, unplugging and reconnecting in a race. Keep physical feedback off until game commands are verified.
+- The virtual checks passed 62 classic, 72 racing, 22 wheel, 42 feedback and 38 motor assertions. Test partial throttle, braking, calibration, unplugging and reconnecting in a race. Keep physical feedback off until game commands are verified.
 - Review audio, cold and warm frame times, display modes, 2× and ultrawide output on hardware. Check both graphics APIs and the integrated GPU.
 - Test independent setup and recovery, package a portable EXE and matching Easy Setup ZIP, verify provenance and updates, then validate the RecompLauncher profile. No public release has been verified.
