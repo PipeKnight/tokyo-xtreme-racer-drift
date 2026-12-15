@@ -1,0 +1,16 @@
+--- a/host/main.cpp
++++ b/host/main.cpp
+@@ -1025,5 +1025,12 @@
+     if (window) {
+         log_machine();
+-        return run_window(emulate);
++        const int result = run_window(emulate);
++        // Bounded SDL captures return here before atexit stops the compiler processes.
++        if (result == 0 && !ps2::g_options.frames_dir.empty() &&
++            ps2::os::env("PS2_VU_LIVE_DRAIN") == "1" && !ps2::vu::live::drain()) {
++            std::fprintf(stderr, "[vu-live] capture did not finish compiling the queued programs\n");
++            return 1;
++        }
++        return result;
+     }
+ #endif

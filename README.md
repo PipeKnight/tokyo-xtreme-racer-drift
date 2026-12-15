@@ -72,6 +72,18 @@ $native = 'C:\path\to\backend\build\native-txrd-slus-21236-0001'
 
 The control checks use SDL virtual devices, guest pad responses and a mock motor. The test pauses the guest, verifies that input is suppressed and closes the menu before measuring pressure. The default quick menu selects Resume with A, so the test uses X to verify suppression and B to exit.
 
+## Virtual wheel driving check
+
+After Prepare, run one Windows test at a time with the same disc, setup and tools directories.
+
+~~~powershell
+.\scripts\Test-Route.ps1 -Disc $disc -VirtualWheel
+~~~
+
+This test opens an SDL window and uses a separate card and calibration under `local/qa`. Leave physical controllers and the keyboard idle. It uses the virtual controller identity from the pinned Windows SDL2 build. A change to that identity requires checking the test calibration. The menu inputs come from the normal scripted route. On the road, the wheel profile maps two independent stick axes to pedals and a third to steering. The script checks half and full throttle, left and right lock, return to center, braking, unplug with the brake held, brake input after reconnect and final release. Inspect the four frames for acceleration and stopping. A log alone cannot prove that the car moved.
+
+The test forces USB trace mode and leaves physical output off. Startup calibration requests are counted separately from later commands. A startup sweep alone does not establish steering feedback. The test runs without a frame limit on presentation speed and is unsuitable for measuring sound or frame pacing.
+
 ## Repeatable capture
 
 After Prepare, run `.\scripts\Test-Route.ps1 -Disc $disc` with the same setup and tool directories. The script starts at frame zero in a fresh profile and counts blocking EE compilations during play. It checks for a clean stop and capture files. By default the profile starts cold. Add `-WithSetup` to run setup in another fresh profile first. Check the setup log for warm-up coverage on your disc revision. Inspect the frames manually. The script sends guest buttons directly. A successful capture says nothing about physical pedals or force feedback.

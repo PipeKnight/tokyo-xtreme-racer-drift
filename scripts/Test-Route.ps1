@@ -2,6 +2,7 @@
 param(
     [Parameter(Mandatory)][string]$Disc,
     [switch]$WithSetup,
+    [switch]$VirtualWheel,
     [switch]$Replay,
     [string]$SetupDirectory,
     [string]$ToolsDirectory,
@@ -42,6 +43,11 @@ if ($WithSetup) {
     $options.WarningAction = 'Stop'
 }
 Write-Host "Fresh test profile: $session"
+if ($VirtualWheel) {
+    if ($Replay) { throw 'Run the virtual wheel route separately.' }
+    & (Join-Path $PSScriptRoot 'Test-VirtualWheel.ps1') -Options $options -Drive 7550 -Brake 7890 -End 8350
+    return
+}
 & (Join-Path $PSScriptRoot 'Run-Windows.ps1') @options
 $logs = @(Get-ChildItem -LiteralPath "$session/logs" -Filter '*.stderr.log' -File)
 if ($logs.Count -ne 1 -or !(Select-String -LiteralPath $logs[0].FullName -SimpleMatch "stopped after $($options.FrameLimit) frames" -Quiet)) {

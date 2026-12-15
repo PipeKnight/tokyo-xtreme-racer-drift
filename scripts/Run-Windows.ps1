@@ -19,6 +19,7 @@ param(
     [switch]$Fullscreen,
     [switch]$Widescreen,
     [switch]$Headless,
+    [switch]$VirtualWheelTest,
     [switch]$NoSave
 )
 
@@ -27,7 +28,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $local = Join-Path $root 'local'
 $setup = if ($SetupDirectory) { [IO.Path]::GetFullPath($SetupDirectory) } else { Join-Path $local 'setup' }
 $backendRevision = '157e1781de61c1b338986a8f6350024838c048f1'
-$runnerRevision = 'txrd-3'
+$runnerRevision = 'txrd-4'
 $backend = Join-Path $setup "ps2-native-recomp-$backendRevision"
 $toolchain = if ($ToolsDirectory) { (Resolve-Path -LiteralPath $ToolsDirectory).Path } else { Join-Path $setup 'portable' }
 $archive = if ($BackendArchive) { (Resolve-Path -LiteralPath $BackendArchive).Path } else {
@@ -136,7 +137,8 @@ try {
     $git = Join-Path $toolchain 'mingit/cmd/git.exe'
     foreach ($patchName in 'ps2-native-recomp-v0.0.5-windows-setup.patch',
         'ps2-native-recomp-txr-compiler-path.patch',
-        'ps2-native-recomp-vu1-setup-drain.patch', 'ps2-native-recomp-pad-pressure.patch',
+        'ps2-native-recomp-vu1-setup-drain.patch',
+        'ps2-native-recomp-txr-window-drain.patch', 'ps2-native-recomp-pad-pressure.patch',
         'ps2-native-recomp-racing-triggers.patch', 'ps2-native-recomp-wheel.patch',
         'ps2-native-recomp-wheel2-feedback.patch', 'ps2-native-recomp-pad-menu-test.patch',
         'ps2-native-recomp-pad-shoulders.patch',
@@ -288,6 +290,22 @@ try {
         $info.Arguments = $argLine -join ' '
         $info.WorkingDirectory = $player
         $info.UseShellExecute = $false
+        if ($VirtualWheelTest) {
+            if ($Headless -or !$FrameLimit -or !$CaptureFrame -or $ControllerLayout -ne 'wheel' -or
+                !(Test-Path -LiteralPath "$player/virtual-wheel.txt" -PathType Leaf)) {
+                throw 'Use Test-Route.ps1 -VirtualWheel with a fresh capture profile.'
+            }
+            # Only the test process gets scripted inputs. Never enable motor output in this mode.
+            $info.EnvironmentVariables['PS2_WHEEL_FFB'] = 'trace'
+            $info.EnvironmentVariables['PS2_KEYS'] = "$player/keys.ini"
+            $info.EnvironmentVariables['PS2_PAD_SCRIPT'] = "$player/virtual-wheel.txt"
+            $info.EnvironmentVariables['PS2_PAD_LOG'] = '1'
+            $info.EnvironmentVariables['PS2_NO_BEEP'] = '1'
+            $info.EnvironmentVariables['PS2_NO_LIMIT'] = '1'
+            $info.EnvironmentVariables['PS2_VU_LIVE_PRIORITY'] = 'normal'
+            $info.EnvironmentVariables['PS2_VU_LIVE_JOBS'] = '2'
+            $info.EnvironmentVariables['PS2_VU_LIVE_DRAIN'] = '1'
+        }
         $info.CreateNoWindow = $true
         $info.RedirectStandardError = $true
         $info.RedirectStandardOutput = $true
