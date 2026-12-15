@@ -1,0 +1,147 @@
+import contextlib
+import importlib.util
+import io
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+
+spec = importlib.util.spec_from_file_location("stage", Path(__file__).with_name("Warm-Stage.py"))
+stage = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(stage)
+
+
+class StageTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.args = SimpleNamespace(cache=self.root, serial="SLUS-21236", version="1.00",
+                                    compiler="cc", disc="disc", runner="runner", progress=True)
+
+    def simulate(self, command, work, env, log, progress):
+        self.assertEqual(env["PS2_THREADS"], "0")
+        self.assertEqual(env["PS2_VU_LIVE_DRAIN"], "1")
+        for kind in ("ee", "vu"):
+            (work / kind).mkdir()
+            (work / kind / ("12345678-unit" + (".dll" if os.name == "nt" else ".so"))).write_bytes(b"exe")
+        (work / "ee/12345678-whole-unit.mark").touch()
+        log.write_text("[boot] Opening\nstopped after 4700 frames\n")
+
+    def test_first_module_build_counts_as_progress_before_linking(self):
+        src = self.root / "ee/work-1234/src"
+        src.mkdir(parents=True)
+        (src / "unit.o.tmp").touch()
+        self.assertEqual(stage.build_counts(self.root), (0, 0))
+        (src / "unit.o").touch()
+        self.assertEqual(stage.build_counts(self.root), (0, 1))
+        (src / "unit2.obj").touch()
+        (self.root / "ee/12345678-unit.dll").touch()
+        self.assertEqual(stage.build_counts(self.root), (1, 2))
+
+    def test_slow_drain_replays_once_with_private_cache(self):
+        def slow(command, work, env, log, progress):
+            if (work / "retry").is_dir():
+                self.assertEqual(command[command.index("--game-dir") + 1], str(work / "retry"))
+                self.assertTrue(list((work / "vu").glob("12345678-unit.*")))
+                self.assertFalse(list(self.root.glob(".easy-setup-*")))
+                log.write_text("[boot] Opening\nstopped after 4700 frames\n")
+                return
+            self.simulate(command, work, env, log, progress)
+            raise subprocess.TimeoutExpired("runner", 1202)
+
+        with patch.object(stage, "run_bounded", side_effect=slow) as run:
+            stage.warm(self.args)
+            self.assertEqual(run.call_count, 2)
+        self.assertTrue(list(self.root.glob(".easy-setup-*")))
+
+    def test_failed_retry_keeps_cache_unpublished(self):
+        def stuck(command, work, env, log, progress):
+            if not (work / "retry").exists():
+                self.simulate(command, work, env, log, progress)
+            raise subprocess.TimeoutExpired("runner", 1202)
+
+        with patch.object(stage, "run_bounded", side_effect=stuck) as run:
+            with self.assertRaises(subprocess.TimeoutExpired):
+                stage.warm(self.args)
+            self.assertEqual(run.call_count, 2)
+        self.assertFalse(list(self.root.glob(".easy-setup-*")))
+
+    @unittest.skipUnless(os.name == "nt", "Windows graphics driver recovery")
+    def test_driver_fault_uses_fresh_cache_on_vulkan(self):
+        def driver(command, work, env, log, progress):
+            if work.name == "retry":
+                self.assertEqual(env["PS2_GPU_BACKEND"], "vulkan")
+                self.assertEqual(env["PS2_EE_LIVE"], str(work / "ee"))
+                self.assertEqual(env["PS2_VU_LIVE"], str(work / "vu"))
+                self.simulate(command, work, env, log, progress)
+                with log.open("a") as out:
+                    out.write("[gpu] NVIDIA on Vulkan\n")
+                return
+            (work / "ee").mkdir()
+            (work / "ee/87654321-failed.dll").write_bytes(b"partial")
+            log.write_text("[gpu] NVIDIA on Direct3D 12\n[crash] at: nvwgf2umx.dll+0x80EC56\n")
+            raise subprocess.CalledProcessError(1, "runner")
+
+        with patch.object(stage, "run_bounded", side_effect=driver) as run:
+            stage.warm(self.args)
+            self.assertEqual(run.call_count, 2)
+        self.assertTrue((self.root / ".prefer-vulkan").is_file())
+        self.assertFalse((self.root / "ee/87654321-failed.dll").exists())
+        self.assertTrue(list(self.root.glob(".easy-setup-*")))
+
+    def test_warm_and_repair_incomplete_cache(self):
+        with patch.object(stage, "run_bounded", side_effect=self.simulate) as run:
+            stage.warm(self.args)
+            stage.warm(self.args)
+            self.assertEqual(run.call_count, 1)
+            library = next((self.root / "ee").glob("*-unit.*"))
+            library.write_bytes(b"")
+            stage.warm(self.args)
+            self.assertEqual(library.read_bytes(), b"exe")
+            self.assertEqual(run.call_count, 2)
+
+    def test_locked_source_and_stale_target_of_equal_size(self):
+        source, target = self.root / "a.dll", self.root / "b.dll"
+        source.write_bytes(b"new")
+        target.write_bytes(b"old")
+        replace = Path.replace
+        attempts = []
+        def busy(path, destination):
+            self.assertNotEqual(path, source)
+            self.assertEqual(target.read_bytes(), b"old")
+            attempts.append(path)
+            if len(attempts) < 3:
+                raise PermissionError("busy")
+            return replace(path, destination)
+        with patch.object(stage.time, "sleep"), patch.object(Path, "replace", busy):
+            stage.publish(source, target)
+        self.assertEqual(len(attempts), 3)
+        self.assertEqual(source.read_bytes(), target.read_bytes())
+        self.assertFalse(list(self.root.glob("*.part")))
+
+    def test_failed_publish_preserves_previous_dll(self):
+        source, target = self.root / "a.dll", self.root / "b.dll"
+        source.write_bytes(b"next")
+        target.write_bytes(b"old")
+        with patch.object(stage.time, "sleep"), patch.object(Path, "replace", side_effect=PermissionError()):
+            with self.assertRaises(PermissionError):
+                stage.publish(source, target)
+        self.assertEqual(target.read_bytes(), b"old")
+        self.assertFalse(list(self.root.glob("*.part")))
+
+    def test_cleanup_does_not_hide_primary_error(self):
+        with patch.object(stage.time, "sleep"), patch.object(stage.shutil, "rmtree", side_effect=PermissionError()), \
+                contextlib.redirect_stderr(io.StringIO()), \
+                patch.object(stage, "run_bounded", side_effect=subprocess.TimeoutExpired("runner", 240)):
+            with self.assertRaises(subprocess.TimeoutExpired):
+                stage.warm(self.args)
+        self.assertFalse(list(self.root.glob(".easy-setup-*")))
+
+
+if __name__ == "__main__":
+    unittest.main()

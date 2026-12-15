@@ -1,0 +1,16 @@
+/local/
+/build/
+__pycache__/
+*.iso
+*.chd
+*.elf
+*.ps2
+*.state
+
+*.7z
+*.bin
+*.cso
+*.zip
+*.ppm
+*.inputs
+*.log

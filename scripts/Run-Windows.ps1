@@ -1,0 +1,215 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$Disc,
+    [ValidateSet('Inspect', 'Prepare', 'Play')][string]$Mode = 'Play',
+    [string]$DataDirectory,
+    [string]$SetupDirectory,
+    [string]$BackendArchive,
+    [string]$ToolsDirectory,
+    [ValidateRange(1, 16)][int]$Jobs = 8,
+    [ValidateRange(0, 100000)][int]$FrameLimit = 0,
+    [ValidateRange(1, 4)][int]$RenderScale,
+    [ValidateSet('classic', 'racing-triggers', 'wheel')][string]$ControllerLayout,
+    [ValidatePattern('^[0-9]{3,4}x[0-9]{3,4}$')][string]$WindowSize,
+    [long]$TestClock,
+    [int[]]$CaptureFrame,
+    [string[]]$Press,
+    [switch]$Direct,
+    [switch]$Fullscreen,
+    [switch]$Widescreen,
+    [switch]$Headless,
+    [switch]$NoSave
+)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$local = Join-Path $root 'local'
+$setup = if ($SetupDirectory) { [IO.Path]::GetFullPath($SetupDirectory) } else { Join-Path $local 'setup' }
+$backendRevision = '157e1781de61c1b338986a8f6350024838c048f1'
+$runnerRevision = 'txrd-1'
+$backend = Join-Path $setup "ps2-native-recomp-$backendRevision"
+$toolchain = if ($ToolsDirectory) { (Resolve-Path -LiteralPath $ToolsDirectory).Path } else { Join-Path $setup 'portable' }
+$archive = if ($BackendArchive) { (Resolve-Path -LiteralPath $BackendArchive).Path } else {
+    Join-Path $setup "ps2-native-recomp-$backendRevision.zip"
+}
+$archiveHash = '4548F2B3354BB7CD10A42E93B1769AC4D21F69A1F22037F41A8B12A3C146DC4E'
+$discPath = (Resolve-Path -LiteralPath $Disc).Path
+if (![IO.File]::Exists($discPath) -or [IO.Path]::GetExtension($discPath) -ine '.iso') {
+    throw 'Choose an extracted PS2 DVD ISO.'
+}
+
+$priorEnvironment = @{}
+foreach ($entry in [Environment]::GetEnvironmentVariables('Process').GetEnumerator()) {
+    $priorEnvironment[$entry.Key] = $entry.Value
+}
+
+[void][IO.Directory]::CreateDirectory($setup)
+$lock = [IO.File]::Open((Join-Path $setup '.setup.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+$discHandle = $null
+try {
+    $discHandle = [IO.File]::OpenRead($discPath)
+    if ($Mode -eq 'Prepare') { Write-Output 'progress 0.05 Preparing the local tools' }
+    $env:TEMP = [IO.Directory]::CreateDirectory((Join-Path $setup 'temp')).FullName
+    $env:TMP = $env:TEMP
+    if (!(Test-Path -LiteralPath (Join-Path $backend 'scripts/port.sh') -PathType Leaf)) {
+        if ($Direct) { throw 'Run Prepare before launching this disc.' }
+        if (!(Test-Path -LiteralPath $archive -PathType Leaf)) {
+            $ProgressPreference = 'SilentlyContinue'
+            Invoke-WebRequest -Uri "https://codeload.github.com/exoteric33/ps2-native-recomp/zip/$backendRevision" -OutFile "$archive.partial" -TimeoutSec 120
+            if ((Get-FileHash -LiteralPath "$archive.partial").Hash -ne $archiveHash) {
+                throw 'The downloaded backend archive does not match the pinned snapshot.'
+            }
+            Move-Item -LiteralPath "$archive.partial" -Destination $archive
+        }
+        if ((Get-FileHash -LiteralPath $archive).Hash -ne $archiveHash) {
+            throw 'The local backend archive does not match the pinned snapshot.'
+        }
+        tar.exe -xmf $archive -C $setup
+        if ($LASTEXITCODE) { throw 'Extracting the backend failed.' }
+    }
+    $environment = Join-Path $toolchain 'env.ps1'
+    if (!(Test-Path -LiteralPath $environment -PathType Leaf)) {
+        if ($ToolsDirectory) { throw 'Expected an existing portable toolchain with env.ps1.' }
+        if ($Direct) { throw 'Run Prepare before launching this disc.' }
+        & (Join-Path $backend 'scripts/portable.ps1') -Dir $toolchain
+    }
+    $python = Join-Path $toolchain 'python/python.exe'
+    $identityJson = & $python -B -I (Join-Path $PSScriptRoot 'Inspect-Disc.py') $backend $discPath
+    if ($LASTEXITCODE) { throw 'Disc inspection failed.' }
+    if ($Mode -eq 'Inspect') {
+        Write-Output $identityJson
+        return
+    }
+    $identity = $identityJson | ConvertFrom-Json
+    $game = $identity.runner_slot
+    Write-Host "Tokyo Xtreme Racer Drift $($identity.serial) $($identity.version) ($($identity.video))"
+
+    $env:MSYSTEM = 'MINGW64'
+    $env:PS2_JOBS = [string]$Jobs
+    & $environment -Quiet -Keep 'MSYSTEM', 'PS2_JOBS', 'PS2_GS', 'PS2_GPU_BACKEND', 'PS2_EE_LIVE_BG', 'PS2_LANGUAGE',
+        'PS2_SCALE', 'PS2_INTERP_RANGE', 'PS2_TILE_THREAD', 'PS2_GPU_SUBMIT_THREAD', 'PS2_GPU_LOW_POWER', 'PS2_PAD_PROFILE',
+        'PS2_WHEEL_FFB', 'PS2_WHEEL_FFB_INVERT',
+        'PS2_GS_NATIVE32', 'PS2_GS_NATIVE_TRIANGLES', 'PS2_GS_DECODE_SPRITE', 'PS2_GS_TILE_BOUNDS'
+    $env:GIT_CEILING_DIRECTORIES = $setup
+    $git = Join-Path $toolchain 'mingit/cmd/git.exe'
+    foreach ($patchName in 'ps2-native-recomp-v0.0.5-windows-setup.patch',
+        'ps2-native-recomp-vu1-setup-drain.patch', 'ps2-native-recomp-pad-pressure.patch',
+        'ps2-native-recomp-racing-triggers.patch', 'ps2-native-recomp-wheel.patch',
+        'ps2-native-recomp-wheel2-feedback.patch', 'ps2-native-recomp-pad-menu-test.patch') {
+        if ($Direct) { break }
+        $patch = Join-Path $root "patches/$patchName"
+        try {
+            $ErrorActionPreference = 'Continue'
+            & $git -C $backend apply --check --reverse --no-index $patch 2>$null
+            $applied = $LASTEXITCODE -eq 0
+            # The USB extension changes the window hooks made by both pad patches.
+            if (!$applied -and $patchName -in @('ps2-native-recomp-racing-triggers.patch', 'ps2-native-recomp-wheel.patch')) {
+                $feedbackPatch = Join-Path $root 'patches/ps2-native-recomp-wheel2-feedback.patch'
+                & $git -C $backend apply --check --reverse --no-index $feedbackPatch 2>$null
+                $applied = $LASTEXITCODE -eq 0
+            }
+            # Wheel support extends the trigger mapping in poll_port.
+            if (!$applied -and $patchName -eq 'ps2-native-recomp-racing-triggers.patch') {
+                $wheelPatch = Join-Path $root 'patches/ps2-native-recomp-wheel.patch'
+                & $git -C $backend apply --check --reverse --no-index $wheelPatch 2>$null
+                $applied = $LASTEXITCODE -eq 0
+            }
+        } finally {
+            $ErrorActionPreference = 'Stop'
+        }
+        if (!$applied) {
+            & $git -C $backend apply --no-index $patch
+            if ($LASTEXITCODE) { throw "Could not apply $patchName to the pinned backend." }
+        }
+    }
+
+    $runnerDirectory = Join-Path $backend "build/native-$game"
+    $runner = Join-Path $runnerDirectory 'ps2run.exe'
+    $ready = Join-Path $runnerDirectory '.txrd-ready'
+    $discUnix = $discPath.Replace('\', '/')
+    if (!(Test-Path -LiteralPath $ready -PathType Leaf) -or [IO.File]::ReadAllText($ready) -ne $runnerRevision -or
+        !(Test-Path -LiteralPath $runner -PathType Leaf) -or
+        !(Test-Path -LiteralPath (Join-Path $runnerDirectory 'SDL2.dll') -PathType Leaf)) {
+        if ($Direct) { throw 'Run Prepare before launching this disc.' }
+        Push-Location -LiteralPath $backend
+        try {
+            & (Join-Path $toolchain 'mingit/usr/bin/bash.exe') scripts/port.sh $game $discUnix --native-only --no-explore
+            if ($LASTEXITCODE -or !(Test-Path -LiteralPath $runner -PathType Leaf)) {
+                throw 'Native runner build failed.'
+            }
+            [IO.File]::WriteAllText($ready, $runnerRevision)
+        } finally {
+            Pop-Location
+        }
+    }
+    if (!$DataDirectory) { $DataDirectory = Join-Path $local 'player' }
+    $player = [IO.Directory]::CreateDirectory([IO.Path]::GetFullPath($DataDirectory)).FullName
+    $runtime = Join-Path $player "cache/$backendRevision/$game"
+    $compiler = Join-Path $toolchain 'llvm-mingw/bin/clang++.exe'
+    if (!$Direct) {
+        $warmOptions = @('--disc', $discPath, '--runner', $runner, '--compiler', $compiler,
+            '--cache', $runtime, '--serial', $identity.serial, '--version', $identity.version)
+        if ($Mode -eq 'Prepare') { $warmOptions += '--progress' }
+        & $python -B -I (Join-Path $PSScriptRoot 'Warm-Stage.py') @warmOptions
+        if ($LASTEXITCODE) { Write-Warning 'TXRD warm-up did not finish. Live compilation remains available.' }
+    }
+    if ($Mode -eq 'Prepare') {
+        Write-Output 'progress 1.0 Ready to play'
+        Write-Output $runner
+        return
+    }
+
+    $lock.Dispose()
+    $lock = $null
+    $logs = [IO.Directory]::CreateDirectory((Join-Path $player 'logs')).FullName
+    # Carry a successful graphics recovery into play, unless the user chose an API.
+    if (!$env:PS2_GPU_BACKEND -and (Test-Path -LiteralPath (Join-Path $runtime '.prefer-vulkan') -PathType Leaf)) {
+        $env:PS2_GPU_BACKEND = 'vulkan'
+        Write-Host 'Using Vulkan after successful setup recovery.'
+    }
+    $env:PS2_EE_LIVE = Join-Path $runtime 'ee'
+    $env:PS2_VU_LIVE = Join-Path $runtime 'vu'
+    $env:PS2_VU_CXX = $compiler
+    $env:PS2_EE_CXX = $compiler
+    $env:PS2_EE_LIVE_REPEATED_INTERPRET = '1'
+    if (!$env:PS2_LANGUAGE) { $env:PS2_LANGUAGE = '1' }
+    if ($RenderScale) { $env:PS2_SCALE = $RenderScale.ToString() }
+    if ($ControllerLayout) { $env:PS2_PAD_PROFILE = $ControllerLayout }
+    if (!$Headless -and $RenderScale -ge 3) {
+        if ($null -eq $env:PS2_TILE_THREAD) { $env:PS2_TILE_THREAD = '1' }
+        if ($null -eq $env:PS2_GPU_SUBMIT_THREAD) { $env:PS2_GPU_SUBMIT_THREAD = '1' }
+    }
+    if ($WindowSize) { $env:PS2_WINDOW_SIZE = $WindowSize }
+    $runnerArgs = @('--disc', $discUnix, '--game-dir', $player, '--no-record')
+    if (!$Headless) { $runnerArgs += '--window' }
+    if ($Fullscreen) { $runnerArgs += '--fullscreen' }
+    if ($Widescreen) { $runnerArgs += '--widescreen' }
+    $runnerArgs += if ($identity.video -eq 'PAL') { '--pal' } else { '--ntsc' }
+    if (!$NoSave) { $runnerArgs += '--memcard', (Join-Path $player ("txrd-" + $identity.serial.ToLowerInvariant() + '.ps2')) }
+    if ($FrameLimit) { $runnerArgs += '--frames', $FrameLimit.ToString() }
+    if ($TestClock) { $runnerArgs += '--rtc', $TestClock.ToString() }
+    if ($CaptureFrame) {
+        $frames = [IO.Directory]::CreateDirectory((Join-Path $player 'frames')).FullName
+        $runnerArgs += '--frames-dir', $frames, '--frame-every', '0'
+        foreach ($frame in $CaptureFrame) { $runnerArgs += '--frame-at', $frame.ToString() }
+    }
+    foreach ($inputPress in $Press) { $runnerArgs += '--press', $inputPress }
+    $started = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
+    $log = Join-Path $logs "runner-$started.stderr.log"
+    $argLine = $runnerArgs | ForEach-Object { '"' + ($_ -replace '(\\+)$', '$1$1') + '"' }
+    Write-Host "Runner log: $log"
+    $process = Start-Process -FilePath $runner -ArgumentList $argLine -WorkingDirectory $player -WindowStyle Hidden -Wait -PassThru -RedirectStandardError $log -RedirectStandardOutput (Join-Path $logs "runner-$started.stdout.log")
+    if ($process.ExitCode) {
+        Get-Content -LiteralPath $log -Tail 30 | Write-Host
+        throw "The runner stopped with exit code $($process.ExitCode)."
+    }
+} finally {
+    if ($discHandle) { $discHandle.Dispose() }
+    if ($lock) { $lock.Dispose() }
+    foreach ($key in [Environment]::GetEnvironmentVariables('Process').Keys) {
+        if (!$priorEnvironment.ContainsKey($key)) { [Environment]::SetEnvironmentVariable($key, $null, 'Process') }
+    }
+    foreach ($key in $priorEnvironment.Keys) {
+        [Environment]::SetEnvironmentVariable($key, $priorEnvironment[$key], 'Process')
+    }
+}

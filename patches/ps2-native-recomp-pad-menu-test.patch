@@ -1,0 +1,20 @@
+--- a/host/pad_test.cpp
++++ b/host/pad_test.cpp
+@@ -332,11 +332,13 @@
+     // until it is closed, and pressing Guide again closes it
+     check(buttons(poll_state(0)) == 0, "Guide/Xbox/PS button: no PS2 button (it has none; it opens the quick menu)");
+     button(0, SDL_CONTROLLER_BUTTON_GUIDE, false);
+-    button(0, SDL_CONTROLLER_BUTTON_A, true);
++    // A selects Resume and B backs out. Probe suppression with a non-menu button.
++    button(0, SDL_CONTROLLER_BUTTON_X, true);
+     check(buttons(poll_state(0)) == 0, "quick menu open: the game gets no button");
+-    button(0, SDL_CONTROLLER_BUTTON_A, false);
+-    button(0, SDL_CONTROLLER_BUTTON_GUIDE, true);
+-    button(0, SDL_CONTROLLER_BUTTON_GUIDE, false);
++    button(0, SDL_CONTROLLER_BUTTON_X, false);
++    // SDL can coalesce rapid Guide events. Back out with Circle instead.
++    button(0, SDL_CONTROLLER_BUTTON_B, true);
++    button(0, SDL_CONTROLLER_BUTTON_B, false);
+ 
+     const char *profile = SDL_getenv("PS2_PAD_PROFILE");
+     const bool racing = profile && std::string(profile) == "racing-triggers";
