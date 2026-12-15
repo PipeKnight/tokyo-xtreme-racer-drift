@@ -131,6 +131,8 @@ def warm(args):
             and (file.endswith(".mark") or (cache / file).stat().st_size > 0) for file in files
         ):
             return
+        # Do not advertise a partially rebuilt cache if a repair is interrupted.
+        retry_busy(lambda: marker.unlink(missing_ok=True))
 
     if args.progress:
         print("progress 0.90 Preparing opening code caches", flush=True)
@@ -143,6 +145,12 @@ def warm(args):
         work = Path(directory)
         env = {name: value for name, value in os.environ.items()
                if not name.upper().startswith(("PS2_", "SDL_"))}
+        # Match both play paths. A temporary override must not erase a saved recovery.
+        requested = os.environ.get("PS2_GPU_BACKEND")
+        if requested:
+            env["PS2_GPU_BACKEND"] = requested
+        elif recovery.is_file():
+            env["PS2_GPU_BACKEND"] = "vulkan"
         env.update(
             PS2_EE_LIVE=str(work / "ee"), PS2_VU_LIVE=str(work / "vu"),
             PS2_EE_CXX=str(args.compiler), PS2_VU_CXX=str(args.compiler),
@@ -177,7 +185,8 @@ def warm(args):
             output = log.read_text(encoding="utf-8", errors="replace")
             # A Windows display driver can fault before boot and hang on exit.
             # Discard that attempt entirely. Persist the preference only after the retry succeeds.
-            driver_fault = (os.name == "nt" and "[crash] at: nvwgf2umx.dll" in output
+            driver_fault = (os.name == "nt" and not requested
+                            and "[crash] at: nvwgf2umx.dll" in output
                             and "on Direct3D 12" in output)
             finished = ("[crash]" not in output
                         and f"stopped after {limit} frames" in output
@@ -192,7 +201,7 @@ def warm(args):
             command[command.index("--memcard") + 1] = str(retry / "temporary.ps2")
             shutil.copyfile(log, cache / "easy-setup-first-pass.log")
             prefix = "progress 0.90 " if args.progress else ""
-            if os.name == "nt" and "on Direct3D 12" in output:
+            if os.name == "nt" and not requested and "on Direct3D 12" in output:
                 env["PS2_GPU_BACKEND"] = "vulkan"
             if driver_fault:
                 work = retry
@@ -224,8 +233,6 @@ def warm(args):
             preference = work / recovery.name
             preference.write_text("Recovered from the NVIDIA Direct3D 12 driver fault.\n", encoding="ascii")
             retry_busy(lambda: preference.replace(recovery))
-        elif recovery.exists():
-            retry_busy(recovery.unlink)
         complete = work / marker.name
         complete.write_text("\n".join(written) + "\n", encoding="ascii")
         retry_busy(lambda: complete.replace(marker))

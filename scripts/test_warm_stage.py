@@ -17,6 +17,9 @@ spec.loader.exec_module(stage)
 
 class StageTests(unittest.TestCase):
     def setUp(self):
+        env = patch.dict(os.environ, {"PS2_GPU_BACKEND": ""})
+        env.start()
+        self.addCleanup(env.stop)
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
@@ -33,6 +36,56 @@ class StageTests(unittest.TestCase):
             (work / kind / ("12345678-unit" + (".dll" if os.name == "nt" else ".so"))).write_bytes(b"exe")
         (work / "ee/12345678-whole-unit.mark").touch()
         log.write_text("[boot] Opening\nstopped after 4700 frames\n")
+
+    def test_interrupted_repair_invalidates_marker_and_preserves_card(self):
+        card = self.root / "player.ps2"
+        card.write_bytes(b"untouched")
+        with patch.object(stage, "run_bounded", side_effect=self.simulate):
+            stage.warm(self.args)
+        marker, = self.root.glob(".easy-setup-*")
+        next((self.root / "vu").glob("*-unit.*")).unlink()
+
+        def interrupt(command, work, env, log, progress):
+            self.assertNotEqual(command[command.index("--memcard") + 1], str(card))
+            log.write_text("stopped by test before the frame limit\n")
+            raise subprocess.TimeoutExpired("runner", 1)
+
+        with patch.object(stage, "run_bounded", side_effect=interrupt):
+            with self.assertRaises(subprocess.TimeoutExpired):
+                stage.warm(self.args)
+        self.assertFalse(marker.exists())
+        self.assertEqual(card.read_bytes(), b"untouched")
+        with patch.object(stage, "run_bounded", side_effect=self.simulate) as runner:
+            stage.warm(self.args)
+            stage.warm(self.args)
+            self.assertEqual(runner.call_count, 1)
+        self.assertTrue(marker.exists())
+
+    def test_repair_keeps_recovered_backend_and_respects_override(self):
+        preference = self.root / ".prefer-vulkan"
+        preference.write_text("known good")
+        for choice, expected in (("", "vulkan"), ("d3d12", "d3d12"), ("", "vulkan")):
+            with self.subTest(choice=choice), patch.dict(os.environ, {"PS2_GPU_BACKEND": choice}):
+                for library in (self.root / "vu").glob("*-unit.*"):
+                    library.unlink()
+                with patch.object(stage, "run_bounded", side_effect=self.simulate) as runner:
+                    stage.warm(self.args)
+                self.assertEqual(runner.call_args.args[2].get("PS2_GPU_BACKEND"), expected)
+                self.assertEqual(preference.read_text(), "known good")
+
+    def test_explicit_driver_choice_is_not_silently_overridden(self):
+        def crash(command, work, env, log, progress):
+            log.write_text("[gpu] NVIDIA on Direct3D 12\n[crash] at: nvwgf2umx.dll+0x80EC56\n")
+            raise subprocess.CalledProcessError(1, "runner")
+
+        with patch.dict(os.environ, {"PS2_GPU_BACKEND": "d3d12"}), \
+                patch.object(stage, "run_bounded", side_effect=crash) as runner:
+            with self.assertRaises(subprocess.CalledProcessError):
+                stage.warm(self.args)
+        self.assertEqual(runner.call_count, 1)
+        self.assertEqual(runner.call_args.args[2].get("PS2_GPU_BACKEND"), "d3d12")
+        self.assertFalse((self.root / ".prefer-vulkan").exists())
+        self.assertFalse(list(self.root.glob(".easy-setup-*")))
 
     def test_first_module_build_counts_as_progress_before_linking(self):
         src = self.root / "ee/work-1234/src"

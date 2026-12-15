@@ -29,6 +29,10 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual([opt["args"] for opt in choices],
                          [["--controller-layout", mode] for mode in ("classic", "racing-triggers", "wheel")])
 
+    def test_profile_name_matches_windows_product(self):
+        launcher = (SCRIPT / "TXRDriftRecomp.cs").read_text(encoding="utf-8")
+        self.assertIn(f'AssemblyProduct("{PROFILE["name"]}")', launcher)
+
     def test_profile(self):
         self.assertEqual(PROFILE["start"]["program"], PROFILE["prepare"]["program"])
         self.assertIn("--prepare", PROFILE["prepare"]["args"])
