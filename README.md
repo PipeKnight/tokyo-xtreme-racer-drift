@@ -1,6 +1,6 @@
 # Tokyo Xtreme Racer Drift for Windows
 
-**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.1/TXRDriftRecomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.1/TXRDriftRecomp-v0.1.1-Windows-x64.zip) · [v0.1.1 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v0.1.1)
+**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.2/TXRDriftRecomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.2/TXRDriftRecomp-v0.1.2-Windows-x64.zip) · [v0.1.2 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v0.1.2)
 
 Prepare a native runner from your own PlayStation 2 disc with [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/157e1781de61c1b338986a8f6350024838c048f1). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
 
@@ -100,7 +100,7 @@ python -B .\scripts\Check-Display.py $exe $disc $setup --fullscreen
 
 This launches short, visible tests with saves disabled. The script compares the requested dimensions with the SDL client area and the actual WebGPU surface and viewport. On a 3440×1440 surface, the expected centered image is 1920×1440 at 4:3 and 2560×1440 at 16:9. The rest of the window contains side bars. This check covers presentation geometry. Check game cameras, HUD, mirrors and road visibility separately during play.
 
-## Automatic render scale (development builds)
+## Automatic render scale
 
 Select **Auto (2x to 1x)** under render scale or pass `--render-scale auto` after preparing the updated runner. The GPU renderer starts at 2x and compiles the 1x shaders before gameplay. Startup takes longer. The output window and aspect ratio stay unchanged.
 
@@ -163,6 +163,10 @@ The [GitHub Actions build](https://github.com/PipeKnight/tokyo-xtreme-racer-drif
 On Windows 11 x64, a fresh player directory with spaces and brackets reused a dedicated test toolchain. The ZIP prepared the game and started a 200-frame test. After removal of one generated VU library, setup repaired the cache. The portable EXE then started without repeating the warm-up. A separate upgrade test restored the 00:23.366 Category Challenge replay at Hakone from a copy of an earlier test card. The original and copy retained the same checksum.
 
 The released executable used Vulkan in a test profile with the recovery preference present, Direct3D 12 with an explicit override and Vulkan again after the override was removed. The 3× and 4× checks covered 500 opening frames each. For racing, start at 1×. Ultrawide windows preserve the requested aspect ratio with side bars.
+
+### Changes in v0.1.2
+
+Auto Scale starts at 2x and can switch to 1x during play. The renderer prepares the 1x shaders at startup to reduce pauses. The F1 menu applies the final resolution choice when you finish adjusting it.
 
 ### Changes in v0.1.1
 
