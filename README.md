@@ -84,6 +84,20 @@ This test opens an SDL window and uses a separate card and calibration under `lo
 
 The test forces USB trace mode and leaves physical output off. Startup calibration requests are counted separately from later commands. A startup sweep alone does not establish steering feedback. The test runs without a frame limit on presentation speed and is unsuitable for measuring sound or frame pacing.
 
+In a separate test build, the game polled the virtual Driving Force over USB. Simulated Start and Cross on that endpoint did not complete the menu route. With pad input through the menus and only USB input on the road, the transmission stayed in neutral. The trace contained nine blocked initialization commands and no subsequent force commands. Use the pad-based wheel path for driving. Physical force feedback remains unverified.
+
+## Frame pacing and sound
+
+Run the following command after preparing the disc. Use the same setup and tool directories as Prepare. Keep the game window active and close other games.
+
+~~~powershell
+.\scripts\Test-Route.ps1 -Disc $disc -MeasurePacing -WithSetup -RecordGameAudio -RenderScale 1 -VSync Off -WindowSize 1280x720
+~~~
+
+This plays the scripted route at the original speed limit in a new local QA profile. Omit `-WithSetup` for an empty translation cache. The test writes per-frame timings and a standard error log, including the actual GPU, stalls above 100 ms and the audio summary. `-RecordGameAudio` optionally writes the game's own stereo output, including silence, to a local WAV file. No microphone or system audio is recorded. Keep the recording private. A missing audio summary fails this check. Inspect reported stalls and listen for interruptions.
+
+Timing runs skip screenshots, visual checks and the second boot. Repeat the normal capture route separately for those checks. The uncapped virtual wheel test cannot measure normal frame pacing.
+
 ## Repeatable capture
 
 After Prepare, run `.\scripts\Test-Route.ps1 -Disc $disc` with the same setup and tool directories. The script starts at frame zero in a fresh profile and counts blocking EE compilations during play. It checks for a clean stop and capture files. By default the profile starts cold. Add `-WithSetup` to run setup in another fresh profile first. Check the setup log for warm-up coverage on your disc revision. Inspect the frames manually. The script sends guest buttons directly. A successful capture says nothing about physical pedals or force feedback.

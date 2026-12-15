@@ -19,11 +19,17 @@ param(
     [switch]$Fullscreen,
     [switch]$Widescreen,
     [switch]$Headless,
+    [switch]$MeasurePacing,
+    [switch]$RecordGameAudio,
     [switch]$VirtualWheelTest,
     [switch]$NoSave
 )
 
 $ErrorActionPreference = 'Stop'
+if ($RecordGameAudio -and !$MeasurePacing) { throw 'Use -RecordGameAudio with -MeasurePacing.' }
+if ($MeasurePacing -and ($Headless -or !$FrameLimit -or $CaptureFrame -or $VirtualWheelTest -or $Mode -ne 'Play')) {
+    throw 'Pacing requires windowed playback with a frame limit, no captures and no virtual wheel script.'
+}
 $root = Split-Path -Parent $PSScriptRoot
 $local = Join-Path $root 'local'
 $setup = if ($SetupDirectory) { [IO.Path]::GetFullPath($SetupDirectory) } else { Join-Path $local 'setup' }
@@ -290,6 +296,16 @@ try {
         $info.Arguments = $argLine -join ' '
         $info.WorkingDirectory = $player
         $info.UseShellExecute = $false
+        if ($MeasurePacing) {
+            # Apply only to play, after setup has finished. Keep the limiter and audio device active.
+            $info.EnvironmentVariables['PS2_FRAME_LOG'] = (Join-Path $logs "runner-$started.frames.csv")
+            $info.EnvironmentVariables['PS2_HITCH_LOG'] = '100'
+            $info.EnvironmentVariables['PS2_NO_BEEP'] = '1'
+            $info.EnvironmentVariables['PS2_WHEEL_FFB'] = 'off'
+            if ($RecordGameAudio) {
+                $info.EnvironmentVariables['PS2_AUDIO_HEARD'] = (Join-Path $logs "runner-$started.heard.wav")
+            }
+        }
         if ($VirtualWheelTest) {
             if ($Headless -or !$FrameLimit -or !$CaptureFrame -or $ControllerLayout -ne 'wheel' -or
                 !(Test-Path -LiteralPath "$player/virtual-wheel.txt" -PathType Leaf)) {

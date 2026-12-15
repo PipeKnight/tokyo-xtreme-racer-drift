@@ -2,6 +2,10 @@
 param(
     [Parameter(Mandatory)][string]$Disc,
     [switch]$WithSetup,
+    [switch]$MeasurePacing,
+    [switch]$RecordGameAudio,
+    [ValidateSet('Auto','On','Off')][string]$VSync = 'Auto',
+    [ValidatePattern('^[0-9]{3,4}x[0-9]{3,4}$')][string]$WindowSize = '1280x720',
     [switch]$VirtualWheel,
     [switch]$Replay,
     [string]$SetupDirectory,
@@ -43,6 +47,16 @@ if ($WithSetup) {
     $options.WarningAction = 'Stop'
 }
 Write-Host "Fresh test profile: $session"
+if ($RecordGameAudio -and !$MeasurePacing) { throw 'Use -RecordGameAudio with -MeasurePacing.' }
+if ($MeasurePacing -and $VirtualWheel) { throw 'The virtual wheel test uses uncapped frame capture. Run pacing separately.' }
+if ($MeasurePacing) {
+    $options.Headless = $false
+    $options.Remove('CaptureFrame')
+    $options.MeasurePacing = $true
+    $options.RecordGameAudio = $RecordGameAudio
+    $options.WindowSize = $WindowSize
+    $options.VSync = $VSync
+}
 if ($VirtualWheel) {
     if ($Replay) { throw 'Run the virtual wheel route separately.' }
     & (Join-Path $PSScriptRoot 'Test-VirtualWheel.ps1') -Options $options -Drive 7550 -Brake 7890 -End 8350
@@ -56,6 +70,23 @@ if ($logs.Count -ne 1 -or !(Select-String -LiteralPath $logs[0].FullName -Simple
 $waits = @(Select-String -LiteralPath $logs[0].FullName -Pattern '\[ee-live .*game waits')
 $mode = if ($WithSetup) { 'setup requested' } else { 'cold profile' }
 Write-Host "Blocking EE compilations during play ($mode): $($waits.Count)"
+if ($MeasurePacing) {
+    $timings = @((Get-ChildItem -LiteralPath "$session/logs" -Filter '*.frames.csv' -File))
+    $sound = @(Select-String -LiteralPath $logs[0].FullName -Pattern '^\[audio\] the device got ')
+    if ($timings.Count -ne 1 -or $timings[0].Length -lt 100 -or !$sound.Count -or
+        (Select-String -LiteralPath $logs[0].FullName -Pattern 'PS2_NO_LIMIT is set|PS2_NO_LIMIT=1')) {
+        throw 'Missing frame timing or audio summary, or speed limiter disabled.'
+    }
+    if ($RecordGameAudio) {
+        $wav = @(Get-ChildItem -LiteralPath "$session/logs" -Filter '*.heard.wav' -File)
+        if ($wav.Count -ne 1 -or $wav[0].Length -le 44) { throw 'Game audio was not captured.' }
+        Write-Host "Local game audio: $($wav[0].FullName)"
+    }
+    Write-Host $sound[-1].Line
+    Write-Output "Frame times: $($timings[0].FullName)"
+    Write-Output 'Timing run only. Repeat without -MeasurePacing for images and save verification.'
+    return
+}
 foreach ($n in $frames) {
     $file = Join-Path "$session/frames" ('frame_{0:D5}.ppm' -f $n)
     if (!(Test-Path -LiteralPath $file -PathType Leaf) -or (Get-Item -LiteralPath $file).Length -lt 16) {
