@@ -2,7 +2,44 @@
 
 Local development build. Prepare a native runner from your own PlayStation 2 disc with [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/157e1781de61c1b338986a8f6350024838c048f1). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
 
-## First run
+## Portable Windows build
+
+The primary download is TXRDriftRecomp-Windows-x64.exe. The Easy Setup ZIP contains that same executable and recomplauncher.json. Both need an extracted PS2 DVD ISO and network access to download build tools on first use. Neither contains a game, compiled game code or a memory card.
+
+To build from source, run these commands from the repository root in PowerShell on Windows x64. The packaging script verifies the upstream archive against the project's pinned digest.
+
+~~~powershell
+$rev = '157e1781de61c1b338986a8f6350024838c048f1'
+$archive = Join-Path (New-Item -ItemType Directory -Force -Path .\local).FullName "ps2-native-recomp-$rev.zip"
+Invoke-WebRequest -Uri "https://codeload.github.com/exoteric33/ps2-native-recomp/zip/$rev" -OutFile $archive
+.\scripts\New-WindowsRelease.ps1 -BackendArchive $archive
+python -B .\scripts\Check-Package.py .\build\windows-release-x64
+~~~
+
+Python on PATH is only needed for the package check. To try the packaged launcher, start the EXE and select the ISO, or supply the paths explicitly.
+
+~~~powershell
+$exe = '.\build\windows-release-x64\TXRDriftRecomp-Windows-x64.exe'
+$disc = 'C:\Games\TXRDriftRecomp.iso'
+$data = 'C:\Games\TXRDriftRecompData'
+& $exe --inspect-disc --disc $disc --data-dir $data
+& $exe --prepare --disc $disc --data-dir $data
+& $exe --direct --disc $disc --data-dir $data --controller-layout racing-triggers
+~~~
+
+Use the same writable data folder on each launch. Keep the ISO available. Direct play uses the prepared tools and runner without opening PowerShell. Repeat preparation after changing programs or replacing a broken cache. If Windows has disabled short file names and the installation path contains square brackets, pass the same short, bracket-free --setup-dir on every command. This keeps the compiler files separate from the player folder.
+
+### Reproduce the installation check
+
+Use an unused local folder. This test provisions tools, builds the game and writes a private test cache. Reserve several GB. The ZIP is unpacked in a path containing both spaces and brackets. The test exercises the profile arguments, verifies 200 frames of direct play, removes one test library from the cache, runs setup again and checks 200 frames through the standalone EXE. It preserves the logs under the test folder. Treat the folder as private.
+
+~~~powershell
+python -B .\scripts\Check-Installation.py .\build\windows-release-x64 $disc .\local\fresh-check
+~~~
+
+For a faster follow-up, point --setup-dir at a separate test installation with the same backend. Record that reuse when reporting results.
+
+## First run from source
 
 Use 64-bit PowerShell on Windows. Supply an extracted DVD ISO and keep it available for subsequent launches. If you have a compatible portable toolchain, add `-ToolsDirectory 'C:\path\to\portable'` to each command. Otherwise setup provisions tools locally.
 
@@ -55,8 +92,12 @@ Setup and unattended captures now start up to two VU compiler jobs at normal pri
 
 A windowed 1280×720 Vulkan launch on the RTX 4070 reached the 200-frame limit with VSync On at 1× (FIFO). The runner log confirmed the requested presentation mode. This short run does not measure race performance or audio sync.
 
+### Local package check
+
+Setup used a fresh player profile and a shared QA toolchain. A separate first build created the game runner from the disc in the same build tree. The packaged profile passed preparation, 200 frames of direct play, repair after a missing VU library and 200 frames of normal portable play without rewriting the completed cache marker. The check used Vulkan on Windows x64. No player memory card was created.
+
 ### Release checks still open
 
 - The virtual checks passed 62 classic, 72 racing, 22 wheel, 42 feedback and 38 motor assertions. Test partial throttle, braking, calibration, unplugging and reconnecting in a race. Keep physical feedback off until game commands are verified.
 - Review audio, cold and warm frame times, display modes, 2× and ultrawide output on hardware. Check both graphics APIs and the integrated GPU.
-- Test independent setup and recovery, package a portable EXE and matching Easy Setup ZIP, verify provenance and updates, then validate the RecompLauncher profile. No public release has been verified.
+- Repeat setup and recovery on the final release, verify provenance and updates, then test installation through RecompLauncher. No public release has been verified.

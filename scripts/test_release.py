@@ -1,0 +1,70 @@
+"""Check the direct launcher contract without mounting a game or invoking a compiler."""
+
+import json
+import re
+import runpy
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts"
+DIRECT = runpy.run_path(str(SCRIPT / "Run-PreparedWindows.py"))
+SETUP = (SCRIPT / "Run-Windows.ps1").read_text(encoding="utf-8")
+PROFILE = json.loads((ROOT / "recomplauncher.json").read_text(encoding="utf-8"))
+
+
+class ReleaseTests(unittest.TestCase):
+    def test_revision_and_ready_file(self):
+        revision = DIRECT["RUNNER_REVISION"]
+        self.assertIn(f"$runnerRevision = '{revision}'", SETUP)
+        self.assertIn(DIRECT["BACKEND_REVISION"], SETUP)
+        self.assertIn(f".{revision.split('-')[0]}-ready", SETUP)
+
+    def test_controller_choices_are_independent(self):
+        choices = next(s for s in PROFILE["settings"] if s["id"] == "controller-layout")["choices"]
+        self.assertEqual([opt["args"] for opt in choices],
+                         [["--controller-layout", mode] for mode in ("classic", "racing-triggers", "wheel")])
+
+    def test_profile(self):
+        self.assertEqual(PROFILE["start"]["program"], PROFILE["prepare"]["program"])
+        self.assertIn("--prepare", PROFILE["prepare"]["args"])
+        self.assertIn("--direct", PROFILE["start"]["args"])
+        self.assertNotIn("--direct", PROFILE["prepare"]["args"])
+        for step in ("start", "prepare"):
+            for name in ("{data}", "{data}/cache/setup", "{input:game}"):
+                self.assertIn(name, PROFILE[step]["args"])
+        self.assertEqual(set(PROFILE["inputs"][0]["check"]), {"iso9660"})
+
+    def test_incomplete_or_stale_setup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            args = SimpleNamespace(SetupDirectory=root, DataDirectory=root, ToolsDirectory=None)
+            slot = "test-runner"
+            folder = root / "build" / ("native-" + slot)
+            compiler = root / "portable/llvm-mingw/bin/clang++.exe"
+            folder.mkdir(parents=True)
+            compiler.parent.mkdir(parents=True)
+            for file in (compiler, folder / "ps2run.exe", folder / "SDL2.dll"):
+                file.touch()
+            prefix = DIRECT["RUNNER_REVISION"].split("-")[0]
+            marker = folder / f".{prefix}-ready"
+            for previous in (None, "outdated"):
+                if previous:
+                    marker.write_text(previous, encoding="utf-8")
+                with patch("subprocess.run") as run:
+                    with self.assertRaisesRegex(OSError, "--prepare"):
+                        DIRECT["launch"](args, root / "disc.iso", root, {}, slot)
+                    run.assert_not_called()
+
+    def test_patches_in_package(self):
+        patches = {p.name for p in (ROOT / "patches").glob("*.patch")}
+        self.assertEqual(patches, set(re.findall(r"'(ps2-native-recomp-[^']+\.patch)'", SETUP)))
+        self.assertNotIn("Bypass", (SCRIPT / "TXRDriftRecomp.cs").read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,141 @@
+"""Launch the native Windows runner after Easy Setup has prepared the disc."""
+
+import argparse
+import os
+import re
+import runpy
+import struct
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+
+BACKEND_REVISION = "157e1781de61c1b338986a8f6350024838c048f1"
+RUNNER_REVISION = "txrd-3"
+PREPARE_FIRST = "Run --prepare with this disc before using --direct."
+INSPECTOR = Path(__file__).with_name("Inspect-Disc.py")
+
+
+def identify(backend, disc, language):
+    sys.path.insert(0, str(backend / "scripts"))
+    from disc import Image
+
+    inspector = runpy.run_path(str(INSPECTOR))
+    image = Image(disc)
+    with image.file:
+        identity, elf = inspector["inspect"](image)
+    return identity, inspector["runner_slot"](backend, identity, elf)
+
+
+def launch(args, disc, backend, identity, slot):
+    runner_dir = backend / "build" / f"native-{slot}"
+    runner = runner_dir / "ps2run.exe"
+    ready = runner_dir / ".txrd-ready"
+    compiler = (args.ToolsDirectory or args.SetupDirectory / "portable") / "llvm-mingw" / "bin" / "clang++.exe"
+    if not all(path.is_file() for path in (runner, ready, runner_dir / "SDL2.dll", compiler)):
+        raise OSError(PREPARE_FIRST)
+    if ready.read_text(encoding="utf-8") != RUNNER_REVISION:
+        raise OSError(PREPARE_FIRST)
+
+    player = args.DataDirectory
+    logs = player / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    temp = args.SetupDirectory / "temp"
+    temp.mkdir(parents=True, exist_ok=True)
+    cache = player / "cache" / BACKEND_REVISION / slot
+    allowed = {"PS2_GS", "PS2_GPU_BACKEND", "PS2_EE_LIVE_BG", "PS2_LANGUAGE", "PS2_SCALE",
+               "PS2_INTERP_RANGE", "PS2_TILE_THREAD", "PS2_GPU_SUBMIT_THREAD", "PS2_GPU_LOW_POWER",
+               "PS2_PAD_PROFILE", "PS2_WHEEL_FFB", "PS2_WHEEL_FFB_INVERT", "PS2_VU_LIVE_PRIORITY",
+               "PS2_VU_LIVE_JOBS", "PS2_GS_NATIVE32", "PS2_GS_NATIVE_TRIANGLES",
+               "PS2_GS_DECODE_SPRITE", "PS2_GS_TILE_BOUNDS"}
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PS2_") or k in allowed}
+    if not env.get("PS2_GPU_BACKEND") and (cache / ".prefer-vulkan").is_file():
+        env["PS2_GPU_BACKEND"] = "vulkan"
+    if args.Headless:
+        env.setdefault("PS2_VU_LIVE_PRIORITY", "normal")
+        env.setdefault("PS2_VU_LIVE_JOBS", "2")
+    elif args.VSync != "auto":
+        env["PS2_PRESENT_MODE"] = "fifo" if args.VSync == "on" else "immediate"
+    env.update(TEMP=str(temp), TMP=str(temp), PS2_EE_LIVE=str(cache / "ee"),
+               PS2_VU_LIVE=str(cache / "vu"), PS2_VU_CXX=str(compiler),
+               PS2_EE_CXX=str(compiler), PS2_EE_LIVE_REPEATED_INTERPRET="1")
+    if not env.get("PS2_LANGUAGE"):
+        env["PS2_LANGUAGE"] = "1"
+    if args.RenderScale:
+        env["PS2_SCALE"] = str(args.RenderScale)
+    if args.ControllerLayout:
+        env["PS2_PAD_PROFILE"] = args.ControllerLayout
+    if not args.Headless and args.RenderScale in (3, 4):
+        env.setdefault("PS2_TILE_THREAD", "1")
+        env.setdefault("PS2_GPU_SUBMIT_THREAD", "1")
+    if args.WindowSize:
+        env["PS2_WINDOW_SIZE"] = args.WindowSize
+
+    command = [str(runner), "--disc", disc.as_posix(), "--game-dir", str(player), "--no-record",
+               "--pal" if identity["video"] == "PAL" else "--ntsc"]
+    if not args.Headless:
+        command.append("--window")
+    if args.Fullscreen:
+        command.append("--fullscreen")
+    if args.Widescreen:
+        command.append("--widescreen")
+    if not args.NoSave:
+        command.extend(("--memcard", str(player / f"txrd-{identity['serial'].lower()}.ps2")))
+    if args.FrameLimit:
+        command.extend(("--frames", str(args.FrameLimit)))
+
+    (player / "disc.txt").write_text(str(disc), encoding="utf-8")
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    stderr_path = logs / f"runner-{stamp}.stderr.log"
+    print(f"Tokyo Xtreme Racer Drift {identity['serial']} {identity['version']} ({identity['video']})")
+    print(f"Runner log: {stderr_path}", flush=True)
+    with stderr_path.open("wb") as errors, (logs / f"runner-{stamp}.stdout.log").open("wb") as output:
+        status = subprocess.run(command, cwd=player, env=env, stdout=output, stderr=errors,
+                                creationflags=subprocess.CREATE_NO_WINDOW, check=False).returncode
+    if not status and args.FrameLimit:
+        with stderr_path.open("rb") as log:
+            if not any(f"stopped after {args.FrameLimit} frames".encode() in line and b"frame limit reached" in line for line in log):
+                print(f"Capture ended prematurely. See {stderr_path}.", file=sys.stderr)
+                return 3
+    if status:
+        print(f"The runner stopped with exit code {status}. See {stderr_path}.", file=sys.stderr)
+        return 3
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for path in ("Disc", "DataDirectory", "SetupDirectory"):
+        parser.add_argument(f"-{path}", required=True, type=Path)
+    for flag in ("Fullscreen", "Widescreen", "Headless", "NoSave"):
+        parser.add_argument(f"-{flag}", action="store_true")
+    parser.add_argument("-VSync", type=str.lower, choices=("auto", "on", "off"), default="auto")
+    parser.add_argument("-ToolsDirectory", type=Path)
+    parser.add_argument("-WindowSize")
+    parser.set_defaults(DiscLanguage="english")
+    parser.add_argument("-RenderScale", type=int, choices=range(1, 5))
+    parser.add_argument("-ControllerLayout", choices=("classic", "racing-triggers", "wheel"))
+    parser.add_argument("-FrameLimit", type=int, default=0)
+    args = parser.parse_args()
+    if args.WindowSize and not re.fullmatch(r"[0-9]{3,4}x[0-9]{3,4}", args.WindowSize):
+        parser.error("Use a window size such as 1920x1080.")
+    if not 0 <= args.FrameLimit <= 100000:
+        parser.error("Frame limit must be between 0 and 100000.")
+
+    backend = args.SetupDirectory / f"ps2-native-recomp-{BACKEND_REVISION}"
+    disc = args.Disc.resolve()
+    if not backend.is_dir():
+        parser.exit(3, PREPARE_FIRST + "\n")
+    try:
+        identity, slot = identify(backend, disc, args.DiscLanguage)
+    except (OSError, ValueError, struct.error) as error:
+        parser.exit(2, f"TXRDrift disc inspection failed. {error}\n")
+    try:
+        return launch(args, disc, backend, identity, slot)
+    except OSError as error:
+        parser.exit(3, f"Windows direct launch failed. {error}\n")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

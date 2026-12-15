@@ -68,14 +68,31 @@ try {
         tar.exe -xmf $archive -C $setup
         if ($LASTEXITCODE) { throw 'Extracting the backend failed.' }
     }
+    # Windows PowerShell resolves executable paths as wildcard patterns.
+    function Get-TxrCommandPath([string]$Path) {
+        if ($PSVersionTable.PSVersion.Major -le 5) { return [Management.Automation.WildcardPattern]::Escape($Path) }
+        return $Path
+    }
     $environment = Join-Path $toolchain 'env.ps1'
-    if (!(Test-Path -LiteralPath $environment -PathType Leaf)) {
+    $probes = Join-Path $toolchain '.txr-tools-ready'
+    if (!(Test-Path -LiteralPath $environment -PathType Leaf) -or
+        (!$ToolsDirectory -and !$Direct -and !(Test-Path -LiteralPath $probes -PathType Leaf))) {
         if ($ToolsDirectory) { throw 'Expected an existing portable toolchain with env.ps1.' }
         if ($Direct) { throw 'Run Prepare before launching this disc.' }
-        & (Join-Path $backend 'scripts/portable.ps1') -Dir $toolchain
+        # Load the pinned installer in a child scope so failed probes throw before the build.
+        & {
+            . (Get-TxrCommandPath (Join-Path $backend 'scripts/portable.ps1')) -Dir $toolchain
+            function Show-Version([string]$Label, [string]$Exe, [string[]]$Arguments) {
+                $lines = @(& (Get-TxrCommandPath $Exe) @Arguments)
+                if ($LASTEXITCODE -ne 0 -or !$lines.Count) { throw "$Label failed to start." }
+                Write-Host "  $Label $($lines[0])"
+            }
+            Main
+        }
+        [IO.File]::WriteAllText($probes, $backendRevision)
     }
     $python = Join-Path $toolchain 'python/python.exe'
-    $identityJson = & $python -B -I (Join-Path $PSScriptRoot 'Inspect-Disc.py') $backend $discPath
+    $identityJson = & (Get-TxrCommandPath $python) -B -I (Join-Path $PSScriptRoot 'Inspect-Disc.py') $backend $discPath
     if ($LASTEXITCODE) { throw 'Disc inspection failed.' }
     if ($Mode -eq 'Inspect') {
         Write-Output $identityJson
@@ -87,13 +104,14 @@ try {
 
     $env:MSYSTEM = 'MINGW64'
     $env:PS2_JOBS = [string]$Jobs
-    & $environment -Quiet -Keep 'MSYSTEM', 'PS2_JOBS', 'PS2_GS', 'PS2_GPU_BACKEND', 'PS2_EE_LIVE_BG', 'PS2_LANGUAGE',
+    & (Get-TxrCommandPath $environment) -Quiet -Keep 'MSYSTEM', 'PS2_JOBS', 'PS2_GS', 'PS2_GPU_BACKEND', 'PS2_EE_LIVE_BG', 'PS2_LANGUAGE',
         'PS2_SCALE', 'PS2_INTERP_RANGE', 'PS2_TILE_THREAD', 'PS2_GPU_SUBMIT_THREAD', 'PS2_GPU_LOW_POWER', 'PS2_PAD_PROFILE',
         'PS2_WHEEL_FFB', 'PS2_WHEEL_FFB_INVERT', 'PS2_VU_LIVE_PRIORITY', 'PS2_VU_LIVE_JOBS',
         'PS2_GS_NATIVE32', 'PS2_GS_NATIVE_TRIANGLES', 'PS2_GS_DECODE_SPRITE', 'PS2_GS_TILE_BOUNDS'
     $env:GIT_CEILING_DIRECTORIES = $setup
     $git = Join-Path $toolchain 'mingit/cmd/git.exe'
     foreach ($patchName in 'ps2-native-recomp-v0.0.5-windows-setup.patch',
+        'ps2-native-recomp-txr-compiler-path.patch',
         'ps2-native-recomp-vu1-setup-drain.patch', 'ps2-native-recomp-pad-pressure.patch',
         'ps2-native-recomp-racing-triggers.patch', 'ps2-native-recomp-wheel.patch',
         'ps2-native-recomp-wheel2-feedback.patch', 'ps2-native-recomp-pad-menu-test.patch',
@@ -103,25 +121,25 @@ try {
         $patch = Join-Path $root "patches/$patchName"
         try {
             $ErrorActionPreference = 'Continue'
-            & $git -C $backend apply --check --reverse --no-index $patch 2>$null
+            & (Get-TxrCommandPath $git) -C $backend apply --check --reverse --no-index $patch 2>$null
             $applied = $LASTEXITCODE -eq 0
             # The USB extension changes the window hooks made by both pad patches.
             if (!$applied -and $patchName -in @('ps2-native-recomp-racing-triggers.patch', 'ps2-native-recomp-wheel.patch')) {
                 $feedbackPatch = Join-Path $root 'patches/ps2-native-recomp-wheel2-feedback.patch'
-                & $git -C $backend apply --check --reverse --no-index $feedbackPatch 2>$null
+                & (Get-TxrCommandPath $git) -C $backend apply --check --reverse --no-index $feedbackPatch 2>$null
                 $applied = $LASTEXITCODE -eq 0
             }
             # Wheel support extends the trigger mapping in poll_port.
             if (!$applied -and $patchName -eq 'ps2-native-recomp-racing-triggers.patch') {
                 $wheelPatch = Join-Path $root 'patches/ps2-native-recomp-wheel.patch'
-                & $git -C $backend apply --check --reverse --no-index $wheelPatch 2>$null
+                & (Get-TxrCommandPath $git) -C $backend apply --check --reverse --no-index $wheelPatch 2>$null
                 $applied = $LASTEXITCODE -eq 0
             }
         } finally {
             $ErrorActionPreference = 'Stop'
         }
         if (!$applied) {
-            & $git -C $backend apply --no-index $patch
+            & (Get-TxrCommandPath $git) -C $backend apply --no-index $patch
             if ($LASTEXITCODE) { throw "Could not apply $patchName to the pinned backend." }
         }
     }
@@ -144,9 +162,22 @@ try {
         }
         # A failed linker must never leave the old readiness marker on a partial build.
         if (Test-Path -LiteralPath $ready -PathType Leaf) { [IO.File]::Delete($ready) }
-        Push-Location -LiteralPath $backend
+        # CMake globs its own compiler modules. A literal bracket in the toolchain
+        # path can leave the generated compiler identification source empty.
+        $buildRoot = $backend
+        $buildTools = $toolchain
+        if (($backend + $toolchain) -match '[\[\]]') {
+            $fso = New-Object -ComObject Scripting.FileSystemObject
+            $buildRoot = $fso.GetFolder($backend).ShortPath
+            $buildTools = $fso.GetFolder($toolchain).ShortPath
+            if (($buildRoot + $buildTools) -match '[\[\]]') {
+                throw 'Short names are disabled. Pick a setup directory without square brackets.'
+            }
+            $env:Path = $env:Path.Replace($toolchain, $buildTools)
+        }
+        Push-Location -LiteralPath $buildRoot
         try {
-            & (Join-Path $toolchain 'mingit/usr/bin/bash.exe') scripts/port.sh $game $discUnix --native-only --no-explore
+            & (Get-TxrCommandPath (Join-Path $buildTools 'mingit/usr/bin/bash.exe')) scripts/port.sh $game $discUnix --native-only --no-explore
             if ($LASTEXITCODE -or !(Test-Path -LiteralPath $runner -PathType Leaf)) {
                 throw 'Native runner build failed.'
             }
@@ -163,7 +194,7 @@ try {
         $warmOptions = @('--disc', $discPath, '--runner', $runner, '--compiler', $compiler,
             '--cache', $runtime, '--serial', $identity.serial, '--version', $identity.version)
         if ($Mode -eq 'Prepare') { $warmOptions += '--progress' }
-        & $python -B -I (Join-Path $PSScriptRoot 'Warm-Stage.py') @warmOptions
+        & (Get-TxrCommandPath $python) -B -I (Join-Path $PSScriptRoot 'Warm-Stage.py') @warmOptions
         if ($LASTEXITCODE) { Write-Warning 'TXRD warm-up did not finish. Live compilation remains available.' }
     }
     if ($Mode -eq 'Prepare') {
@@ -221,10 +252,35 @@ try {
     $log = Join-Path $logs "runner-$started.stderr.log"
     $argLine = $runnerArgs | ForEach-Object { '"' + ($_ -replace '(\\+)$', '$1$1') + '"' }
     Write-Host "Runner log: $log"
-    $process = Start-Process -FilePath $runner -ArgumentList $argLine -WorkingDirectory $player -WindowStyle Hidden -Wait -PassThru -RedirectStandardError $log -RedirectStandardOutput (Join-Path $logs "runner-$started.stdout.log")
-    if ($process.ExitCode) {
+    # Start-Process interprets bracketed player and log paths as wildcards on Windows PowerShell.
+    # Drain both pipes concurrently and keep the original UTF-8 bytes for diagnostics.
+    $process = [Diagnostics.Process]::new()
+    $stderr = $stdout = $null
+    try {
+        $info = $process.StartInfo
+        $info.FileName = $runner
+        $info.Arguments = $argLine -join ' '
+        $info.WorkingDirectory = $player
+        $info.UseShellExecute = $false
+        $info.CreateNoWindow = $true
+        $info.RedirectStandardError = $true
+        $info.RedirectStandardOutput = $true
+        $stderr = [IO.File]::Open($log, 'CreateNew', 'Write', 'ReadWrite')
+        $stdout = [IO.File]::Open((Join-Path $logs "runner-$started.stdout.log"), 'CreateNew', 'Write', 'ReadWrite')
+        [void]$process.Start()
+        $errors = $process.StandardError.BaseStream.CopyToAsync($stderr)
+        $output = $process.StandardOutput.BaseStream.CopyToAsync($stdout)
+        $process.WaitForExit()
+        [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($errors, $output))
+        $code = $process.ExitCode
+    } finally {
+        if ($stderr) { $stderr.Dispose() }
+        if ($stdout) { $stdout.Dispose() }
+        $process.Dispose()
+    }
+    if ($code) {
         Get-Content -LiteralPath $log -Tail 30 | Write-Host
-        throw "The runner stopped with exit code $($process.ExitCode)."
+        throw "The runner stopped with exit code $code."
     }
 } finally {
     if ($discHandle) { $discHandle.Dispose() }
