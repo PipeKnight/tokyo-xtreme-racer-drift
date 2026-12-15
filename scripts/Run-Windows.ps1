@@ -30,11 +30,18 @@ if ($RecordGameAudio -and !$MeasurePacing) { throw 'Use -RecordGameAudio with -M
 if ($MeasurePacing -and ($Headless -or !$FrameLimit -or $CaptureFrame -or $VirtualWheelTest -or $Mode -ne 'Play')) {
     throw 'Pacing requires windowed playback with a frame limit, no captures and no virtual wheel script.'
 }
+if ($WindowSize) {
+    $WindowSize = $WindowSize.ToLowerInvariant()
+    $width, $height = $WindowSize -split 'x'
+    if ([int]$width -lt 320 -or [int]$width -gt 7680 -or [int]$height -lt 240 -or [int]$height -gt 4320) {
+        throw 'Use a width of 320 to 7680 and a height of 240 to 4320.'
+    }
+}
 $root = Split-Path -Parent $PSScriptRoot
 $local = Join-Path $root 'local'
 $setup = if ($SetupDirectory) { [IO.Path]::GetFullPath($SetupDirectory) } else { Join-Path $local 'setup' }
 $backendRevision = '157e1781de61c1b338986a8f6350024838c048f1'
-$runnerRevision = 'txrd-4'
+$runnerRevision = 'txrd-5'
 $backend = Join-Path $setup "ps2-native-recomp-$backendRevision"
 $toolchain = if ($ToolsDirectory) { (Resolve-Path -LiteralPath $ToolsDirectory).Path } else { Join-Path $setup 'portable' }
 $archive = if ($BackendArchive) { (Resolve-Path -LiteralPath $BackendArchive).Path } else {
@@ -144,6 +151,7 @@ try {
     foreach ($patchName in 'ps2-native-recomp-v0.0.5-windows-setup.patch',
         'ps2-native-recomp-txr-compiler-path.patch',
         'ps2-native-recomp-vu1-setup-drain.patch',
+        'ps2-native-recomp-txr-display.patch',
         'ps2-native-recomp-txr-window-drain.patch', 'ps2-native-recomp-pad-pressure.patch',
         'ps2-native-recomp-racing-triggers.patch', 'ps2-native-recomp-wheel.patch',
         'ps2-native-recomp-wheel2-feedback.patch', 'ps2-native-recomp-pad-menu-test.patch',

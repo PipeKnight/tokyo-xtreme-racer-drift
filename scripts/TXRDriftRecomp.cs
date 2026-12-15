@@ -95,7 +95,16 @@ internal static class TXRDriftRecomp
                         throw new ArgumentException("Controller layout must be classic, racing-triggers or wheel.");
                     AddOption(options, "-ControllerLayout", layout);
                     break;
-                case "--window-size": AddOption(options, "-WindowSize", Value(args, ref i)); break;
+                case "--window-size":
+                    string size = Value(args, ref i).ToLowerInvariant();
+                    if (!System.Text.RegularExpressions.Regex.IsMatch(size, @"\A[0-9]{3,4}x[0-9]{3,4}\z"))
+                        throw new ArgumentException("Use a window size such as 1920x1080.");
+                    string[] dimensions = size.Split('x');
+                    int width = int.Parse(dimensions[0]), height = int.Parse(dimensions[1]);
+                    if (width < 320 || width > 7680 || height < 240 || height > 4320)
+                        throw new ArgumentException("Use a width of 320 to 7680 and a height of 240 to 4320.");
+                    AddOption(options, "-WindowSize", size);
+                    break;
                 default:
                     if (args[i].StartsWith("-", StringComparison.Ordinal) || disc != null)
                         throw new ArgumentException("Unknown argument " + args[i]);

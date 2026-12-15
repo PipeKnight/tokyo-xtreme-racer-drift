@@ -47,6 +47,10 @@ def main(folder):
 
         require(b"--controller-layout" in run(["--help"], 0), "Help text is missing the racing layout")
         run(["--vsync", "invalid", *paths], 2)
+        for size in ("319x240", "320x239", "7681x4320", "7680x4321", "1920x1080px"):
+            run(["--direct", "--window-size", size, *paths], 2)
+        for size in ("320x240", "3840X2160", "7680x4320"):
+            run(["--direct", "--window-size", size, *paths], 3)
         run(["--controller-layout", "racing-triggers", "wheel", *paths], 2)
         run(["--direct", "--prepare", *paths], 2)
         for setting in profile["settings"]:

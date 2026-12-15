@@ -12,7 +12,7 @@ from pathlib import Path
 
 
 BACKEND_REVISION = "157e1781de61c1b338986a8f6350024838c048f1"
-RUNNER_REVISION = "txrd-4"
+RUNNER_REVISION = "txrd-5"
 PREPARE_FIRST = "Run --prepare with this disc before using --direct."
 INSPECTOR = Path(__file__).with_name("Inspect-Disc.py")
 
@@ -118,8 +118,13 @@ def main():
     parser.add_argument("-ControllerLayout", choices=("classic", "racing-triggers", "wheel"))
     parser.add_argument("-FrameLimit", type=int, default=0)
     args = parser.parse_args()
-    if args.WindowSize and not re.fullmatch(r"[0-9]{3,4}x[0-9]{3,4}", args.WindowSize):
-        parser.error("Use a window size such as 1920x1080.")
+    if args.WindowSize:
+        args.WindowSize = args.WindowSize.lower()
+        if not re.fullmatch(r"[0-9]{3,4}x[0-9]{3,4}", args.WindowSize):
+            parser.error("Use a window size such as 1920x1080.")
+        width, height = map(int, args.WindowSize.split("x"))
+        if not (320 <= width <= 7680 and 240 <= height <= 4320):
+            parser.error("Use a width of 320 to 7680 and a height of 240 to 4320.")
     if not 0 <= args.FrameLimit <= 100000:
         parser.error("Frame limit must be between 0 and 100000.")
 

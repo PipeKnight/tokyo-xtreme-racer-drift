@@ -86,6 +86,18 @@ The test forces USB trace mode and leaves physical output off. Startup calibrati
 
 In a separate test build, the game polled the virtual Driving Force over USB. Simulated Start and Cross on that endpoint did not complete the menu route. With pad input through the menus and only USB input on the road, the transmission stayed in neutral. The trace contained nine blocked initialization commands and no subsequent force commands. Use the pad-based wheel path for driving. Physical force feedback remains unverified.
 
+### Output resolution check
+
+After updating the launcher, run Prepare again to rebuild any runner that ignored `--window-size`. The update leaves memory cards in place. The accepted window range is 320–7680 pixels wide and 240–4320 pixels high. Without an explicit size, the default is 960×720 or 1280×720 with `--widescreen`. Desktop fullscreen uses the current display mode. Internal render scale is independent.
+
+For example, run the following check from the repository root with the prepared EXE, ISO and setup directory. Add `--tools-dir` if Prepare used an external toolchain.
+
+~~~powershell
+python -B .\scripts\Check-Display.py $exe $disc $setup --fullscreen
+~~~
+
+This launches short, visible tests with saves disabled. The script compares the requested dimensions with the SDL client area and the actual WebGPU surface and viewport. On a 3440×1440 surface, the expected centered image is 1920×1440 at 4:3 and 2560×1440 at 16:9. The rest of the window contains side bars. This check covers presentation geometry. Check game cameras, HUD, mirrors and road visibility separately during play.
+
 ## Frame pacing and sound
 
 Run the following command after preparing the disc. Use the same setup and tool directories as Prepare. Keep the game window active and close other games.
@@ -116,7 +128,7 @@ Setup and unattended captures now start up to two VU compiler jobs at normal pri
 
 ### Presentation smoke test
 
-A windowed 1280×720 Vulkan launch on the RTX 4070 reached the 200-frame limit with VSync On at 1× (FIFO). The runner log confirmed the requested presentation mode. This short run does not measure race performance or audio sync.
+A Vulkan launch requesting a 1280×720 window on the RTX 4070 reached the 200-frame limit with VSync On at 1× (FIFO). The runner log confirmed the requested presentation mode. This short run does not measure race performance or audio sync.
 
 ### Save and watch a Category Challenge replay
 
