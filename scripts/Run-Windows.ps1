@@ -8,7 +8,7 @@ param(
     [string]$ToolsDirectory,
     [ValidateRange(1, 16)][int]$Jobs = 8,
     [ValidateRange(0, 100000)][int]$FrameLimit = 0,
-    [ValidateRange(1, 4)][int]$RenderScale,
+    [ValidateSet('1', '2', '3', '4', 'auto')][string]$RenderScale,
     [ValidateSet('Auto','On','Off')][string]$VSync = 'Auto',
     [ValidateSet('classic', 'racing-triggers', 'wheel')][string]$ControllerLayout,
     [ValidatePattern('^[0-9]{3,4}x[0-9]{3,4}$')][string]$WindowSize,
@@ -41,7 +41,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $local = Join-Path $root 'local'
 $setup = if ($SetupDirectory) { [IO.Path]::GetFullPath($SetupDirectory) } else { Join-Path $local 'setup' }
 $backendRevision = '157e1781de61c1b338986a8f6350024838c048f1'
-$runnerRevision = 'txrd-5'
+$runnerRevision = 'txrd-6'
 $backend = Join-Path $setup "ps2-native-recomp-$backendRevision"
 $toolchain = if ($ToolsDirectory) { (Resolve-Path -LiteralPath $ToolsDirectory).Path } else { Join-Path $setup 'portable' }
 $archive = if ($BackendArchive) { (Resolve-Path -LiteralPath $BackendArchive).Path } else {
@@ -156,7 +156,7 @@ try {
         'ps2-native-recomp-racing-triggers.patch', 'ps2-native-recomp-wheel.patch',
         'ps2-native-recomp-wheel2-feedback.patch', 'ps2-native-recomp-pad-menu-test.patch',
         'ps2-native-recomp-pad-shoulders.patch',
-        'ps2-native-recomp-virtual-trigger-range.patch') {
+        'ps2-native-recomp-virtual-trigger-range.patch', 'ps2-native-recomp-z-auto-scale.patch') {
         if ($Direct) { break }
         $patch = Join-Path $root "patches/$patchName"
         try {
@@ -264,14 +264,17 @@ try {
     $env:PS2_EE_CXX = $compiler
     $env:PS2_EE_LIVE_REPEATED_INTERPRET = '1'
     if (!$env:PS2_LANGUAGE) { $env:PS2_LANGUAGE = '1' }
-    if ($RenderScale) { $env:PS2_SCALE = $RenderScale.ToString() }
+    if ($RenderScale) {
+        $env:PS2_AUTO_SCALE = if ($RenderScale -eq 'auto') { '1' } else { '0' }
+        $env:PS2_SCALE = if ($RenderScale -eq 'auto') { '2' } else { $RenderScale }
+    }
     # Presentation and guest speed are independent. Never disable audio pacing here.
     if (!$Headless -and $VSync -ne 'Auto') {
         $env:PS2_PRESENT_MODE = if ($VSync -eq 'On') { 'fifo' } else { 'immediate' }
         Write-Host "Requested VSync $VSync. Check the runner log for the active presentation mode."
     }
     if ($ControllerLayout) { $env:PS2_PAD_PROFILE = $ControllerLayout }
-    if (!$Headless -and $RenderScale -ge 3) {
+    if (!$Headless -and $RenderScale -in @('3', '4')) {
         if ($null -eq $env:PS2_TILE_THREAD) { $env:PS2_TILE_THREAD = '1' }
         if ($null -eq $env:PS2_GPU_SUBMIT_THREAD) { $env:PS2_GPU_SUBMIT_THREAD = '1' }
     }

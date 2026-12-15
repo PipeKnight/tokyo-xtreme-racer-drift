@@ -100,6 +100,14 @@ python -B .\scripts\Check-Display.py $exe $disc $setup --fullscreen
 
 This launches short, visible tests with saves disabled. The script compares the requested dimensions with the SDL client area and the actual WebGPU surface and viewport. On a 3440×1440 surface, the expected centered image is 1920×1440 at 4:3 and 2560×1440 at 16:9. The rest of the window contains side bars. This check covers presentation geometry. Check game cameras, HUD, mirrors and road visibility separately during play.
 
+## Automatic render scale (development builds)
+
+Select **Auto (2x to 1x)** under render scale or pass `--render-scale auto` after preparing the updated runner. The GPU renderer starts at 2x and compiles the 1x shaders before gameplay. Startup takes longer. The output window and aspect ratio stay unchanged.
+
+If the median refresh interval exceeds the original timing budget by more than 3% for two consecutive one-second windows, the renderer requests 1x for the rest of the session. A pause or interval above 100 ms resets the measurement. The test covers menus as well as racing. It measures timing, so CPU or storage delays can influence the decision. A lower scale cannot fix those delays.
+
+Auto never writes the fallback into `keys.ini`. Choosing a resolution in F1 returns to manual control when you close the menu. Only the final choice takes effect. The first use of a new manual scale may still take time to compile shaders. Restart with Auto to try 2x again. For a fixed scale use `--render-scale 1` or `--render-scale 2`. This option does not change the default. The game may draw some HUD elements at a different internal resolution after the switch.
+
 ## Frame pacing and sound
 
 Run the following command after preparing the disc. Use the same setup and tool directories as Prepare. Keep the game window active and close other games.

@@ -24,7 +24,7 @@ internal static class TXRDriftRecomp
         "TXRDriftRecomp-Windows-x64.exe [--disc PATH] [--data-dir PATH] [--setup-dir PATH]\n" +
         "              [--prepare | --inspect-disc | --direct]\n" +
         "              [--fullscreen | --windowed] [--widescreen]\n" +
-        "              [--window-size WIDTHxHEIGHT] [--render-scale 1..4]\n" +
+        "              [--window-size WIDTHxHEIGHT] [--render-scale 1..4|auto]\n" +
         "              [--controller-layout classic|racing-triggers|wheel]\n" +
         "              [--vsync auto|on|off]\n" +
         "              [--frame-limit N] [--headless] [--no-save]\n\n" +

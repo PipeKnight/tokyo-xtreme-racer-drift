@@ -115,6 +115,13 @@
           "args": []
         },
         {
+          "label": "Auto (2x to 1x)",
+          "args": [
+            "--render-scale",
+            "auto"
+          ]
+        },
+        {
           "label": "Native PS2 (1x)",
           "args": [
             "--render-scale",
