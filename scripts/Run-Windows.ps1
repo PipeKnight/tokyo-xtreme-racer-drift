@@ -45,7 +45,31 @@ foreach ($entry in [Environment]::GetEnvironmentVariables('Process').GetEnumerat
 }
 
 [void][IO.Directory]::CreateDirectory($setup)
-$lock = [IO.File]::Open((Join-Path $setup '.setup.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+# A different title may still be preparing a shared toolchain on restart.
+$lockPath = Join-Path $setup '.setup.lock'
+$wait = [Diagnostics.Stopwatch]::StartNew()
+$nextNotice = 0
+while ($true) {
+    try {
+        $lock = [IO.File]::Open($lockPath, 'OpenOrCreate', 'ReadWrite', 'None')
+        break
+    } catch [System.IO.IOException] {
+        # Retry only Windows sharing and lock violations. Surface other I/O errors immediately.
+        if (($_.Exception.HResult -band 0xffff) -notin 32, 33) { throw }
+        if ($wait.Elapsed.TotalSeconds -ge 300) {
+            throw "Setup is still busy after five minutes. Wait for the other setup to finish and retry. Lock file: $lockPath"
+        }
+        if ($wait.Elapsed.TotalSeconds -ge $nextNotice) {
+            if ($Mode -eq 'Prepare') {
+                Write-Output 'progress 0.01 Waiting for the other setup to finish'
+            } else {
+                Write-Host 'Waiting for the other setup to finish...'
+            }
+            $nextNotice += 20
+        }
+        Start-Sleep -Milliseconds 400
+    }
+}
 $discHandle = $null
 try {
     $discHandle = [IO.File]::OpenRead($discPath)
@@ -218,6 +242,8 @@ try {
     if ($Headless) {
         if (!$env:PS2_VU_LIVE_PRIORITY) { $env:PS2_VU_LIVE_PRIORITY = 'normal' }
         if (!$env:PS2_VU_LIVE_JOBS) { $env:PS2_VU_LIVE_JOBS = '2' }
+        # Set after portable environment cleanup. Short captures must finish queued compiler jobs.
+        if ($CaptureFrame) { $env:PS2_VU_LIVE_DRAIN = '1' }
     }
     $env:PS2_EE_CXX = $compiler
     $env:PS2_EE_LIVE_REPEATED_INTERPRET = '1'

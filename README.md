@@ -82,15 +82,27 @@ Windows x64, NVIDIA RTX 4070, headless Vulkan, 1×. These checks cover the suppl
 
 - Category Challenge loaded the Daihatsu Mira L502S and started a daytime Hakone downhill battle. The scripted drive lost on SP at 00:23.366. A second 11,930-frame run on a fresh profile reproduced the same result and reached the replay menu.
 - The initial 1,500 frames contained no VU1 gameplay. Setup now opens the Category Challenge showroom. A separate 4,700-frame run produced four EE files and five VU files. A second call reused the cache.
-- On a disposable memory card, Replay Save wrote slot 1. After process exit, a new process using a copy of that card went to Replay Theater, Category Challenge and displayed the same car, route and time. Selecting the replay loaded Hakone. A replay is separate from career progression.
+- On a disposable memory card, Replay Save wrote slot 1. After process exit, a new process using a copy of that card went to Replay Theater, Category Challenge and displayed the same car, route and time. Selecting the replay loaded Hakone and showed both cars from multiple trackside cameras. A replay is separate from career progression.
 - One local developer snapshot failed on Windows with a sharing violation. The new run from frame zero reached the result without that snapshot. The route script uses no snapshots.
-- Pending game checks include Conquest save and reload, a winning run and continuous replay playback.
+- Pending game checks include Conquest save and reload, a winning run and checking replay timing through the entire loop.
 
 Setup and unattended captures now start up to two VU compiler jobs at normal priority. Raising the priority of a compiler wrapper after launch can leave its child processes at low priority. Interactive play keeps the backend defaults.
 
 ### Presentation smoke test
 
 A windowed 1280×720 Vulkan launch on the RTX 4070 reached the 200-frame limit with VSync On at 1× (FIFO). The runner log confirmed the requested presentation mode. This short run does not measure race performance or audio sync.
+
+### Save and watch a Category Challenge replay
+
+Run `.\scripts\Test-Route.ps1 -Disc $disc -Replay` after preparation. The test finishes a Hakone battle, saves the replay in slot 1 on a disposable card and exits. A new process opens Replay Theater → Category Challenge using only a copy of that card. Compare the time and vehicle at reload frame 5580 with the original result. Review frames 8060 through 11700 for camera changes and moving cars. The script checks card writes during the first run, reads without writes on reload and identical card contents after playback.
+
+On Windows x64 with Vulkan at 1× and 2×, SLUS-21236 reached 18,700 frames and saved the Daihatsu Mira L502S run at 00:23.366. The 11,800-frame restart read 929 pages and wrote none. Both processes used a fresh cache. Each blocked on four EE translations at frames 0 and 14, before driving. This replay does not verify a Conquest career save.
+
+### Shared setup and short captures
+
+When another setup owns the same build directory, the Windows setup script waits up to five minutes for the exclusive file handle. It reports progress every 20 seconds. Let the other setup finish before retrying. Keep the lock file in place. The file may exist when no process owns it. Other file errors still stop setup immediately.
+
+`Test-Route.ps1` waits for queued VU jobs before the runner exits. Short captures previously interrupted the last compiler or linker processes, which could leave a code 1 message after the frame limit. The PowerShell runner enables this wait for headless frame captures and the existing setup warm-up. Exclude shutdown time from frame-time measurements.
 
 ### Local package check
 

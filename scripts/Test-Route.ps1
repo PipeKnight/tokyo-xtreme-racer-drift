@@ -2,6 +2,7 @@
 param(
     [Parameter(Mandatory)][string]$Disc,
     [switch]$WithSetup,
+    [switch]$Replay,
     [string]$SetupDirectory,
     [string]$ToolsDirectory,
     [ValidateRange(1,4)][int]$RenderScale = 1,
@@ -26,6 +27,13 @@ $options = @{
     ControllerLayout = $ControllerLayout
     Press = ('500:start:15 960:start:15 1660:start:12 2250:cross:12 2760:right:10 3020:cross:12 3430:cross:10 3900:cross:10 4250:cross:10 4670:cross:10 5100:cross:12 5500:cross:12 5920:cross:10 6400:cross:12 6900:cross:12 7400:cross:12 7550:cross:1700 9270:square:300 9710:cross:2000' -split ' ')
 }
+if ($Replay) {
+    # Save the completed Category Challenge replay on a fresh test card.
+    $options.Press += ('12190:right:10 12400:cross:10 13180:cross:12 14060:up:10 14160:cross:12 16360:up:10 16450:cross:12' -split ' ')
+    $frames += 12360,13070,13990,14700,16270,17450,18670
+    $options.FrameLimit = $frames[-1] + 30
+    $options.CaptureFrame = $frames
+}
 if ($SetupDirectory) { $options.SetupDirectory = $SetupDirectory }
 if ($ToolsDirectory) { $options.ToolsDirectory = $ToolsDirectory }
 
@@ -47,5 +55,38 @@ foreach ($n in $frames) {
     if (!(Test-Path -LiteralPath $file -PathType Leaf) -or (Get-Item -LiteralPath $file).Length -lt 16) {
         throw "Missing or incomplete capture at frame $n"
     }
+}
+if ($Replay) {
+    $cards = @(Get-ChildItem -LiteralPath $session -Filter 'txrd-*.ps2' -File)
+    if ($cards.Count -ne 1 -or !(Select-String -LiteralPath $logs[0].FullName -SimpleMatch 'card file written' -Quiet)) {
+        throw 'No card write was recorded. Review the result and save prompts.'
+    }
+    $reload = [IO.Directory]::CreateDirectory((Join-Path $session 'reload')).FullName
+    Copy-Item -LiteralPath $cards[0].FullName -Destination $reload
+    $options.DataDirectory = $reload
+    $options.Direct = $true
+    $options.FrameLimit = 11800
+    # Open Replay Theater and play the saved Category Challenge entry.
+    $options.Press = ('500:start:15 960:start:15 1660:start:12 2250:cross:12 2760:left:10 2980:left:10 3250:cross:10 3720:cross:10 4290:cross:10 4930:right:10 5230:cross:12 5700:cross:12 6100:cross:12' -split ' ')
+    $options.CaptureFrame = @(3190,4130,5170,5580,6580,6970,7530,8060,8630,9340,10150,11200,11700)
+    & (Join-Path $PSScriptRoot 'Run-Windows.ps1') @options
+    $reloadLogs = @(Get-ChildItem -LiteralPath "$reload/logs" -Filter '*.stderr.log' -File)
+    if ($reloadLogs.Count -ne 1 -or
+        !(Select-String -LiteralPath $reloadLogs[0].FullName -SimpleMatch 'stopped after 11800 frames' -Quiet) -or
+        !(Select-String -LiteralPath $reloadLogs[0].FullName -Pattern '[1-9][0-9]* page reads, 0 page writes' -Quiet)) {
+        throw 'Expected a separate boot reading the copied card without overwriting it.'
+    }
+    $copy = Join-Path $reload $cards[0].Name
+    if ((Get-FileHash -LiteralPath $cards[0].FullName).Hash -ne (Get-FileHash -LiteralPath $copy).Hash) {
+        throw 'Reload changed the copied card.'
+    }
+    foreach ($n in $options.CaptureFrame) {
+        $path = Join-Path "$reload/frames" ('frame_{0:D5}.ppm' -f $n)
+        if (!(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -lt 16) {
+            throw "Missing or incomplete reload capture at frame $n"
+        }
+    }
+    Write-Output "Compare the SP result in $session/frames with the saved time and replay playback in $reload/frames."
+    return
 }
 Write-Output "Capture complete. Review Category Challenge, Mira, Hakone, SP result and replay menu in $session/frames."
