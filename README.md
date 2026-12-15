@@ -36,7 +36,7 @@ The control checks use SDL virtual devices, guest pad responses and a mock motor
 
 ## Repeatable capture
 
-After Prepare, run `.\scripts\Test-Route.ps1 -Disc $disc` with the same setup and tool directories. The script starts at frame zero in a fresh local profile and checks for a clean stop and capture files. Inspect the frames manually. The script sends guest buttons directly. A successful capture says nothing about physical pedals or force feedback.
+After Prepare, run `.\scripts\Test-Route.ps1 -Disc $disc` with the same setup and tool directories. The script starts at frame zero in a fresh profile and counts blocking EE compilations during play. It checks for a clean stop and capture files. By default the profile starts cold. Add `-WithSetup` to run setup in another fresh profile first. Check the setup log for warm-up coverage on your disc revision. Inspect the frames manually. The script sends guest buttons directly. A successful capture says nothing about physical pedals or force feedback.
 
 ## Development checks on 15 December 2026
 

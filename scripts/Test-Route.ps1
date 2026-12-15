@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Disc,
+    [switch]$WithSetup,
     [string]$SetupDirectory,
     [string]$ToolsDirectory,
     [ValidateRange(1,4)][int]$RenderScale = 1,
@@ -17,7 +18,7 @@ $options = @{
     DataDirectory = $session
     Mode = 'Play'
     Headless = $true
-    Direct = $true
+    Direct = !$WithSetup
     TestClock = 1700000000
     FrameLimit = ($frames[-1] + 30)
     CaptureFrame = $frames
@@ -28,12 +29,19 @@ $options = @{
 if ($SetupDirectory) { $options.SetupDirectory = $SetupDirectory }
 if ($ToolsDirectory) { $options.ToolsDirectory = $ToolsDirectory }
 
+if ($WithSetup) {
+    # Never label a live-compilation fallback as a warmed test.
+    $options.WarningAction = 'Stop'
+}
 Write-Host "Fresh test profile: $session"
 & (Join-Path $PSScriptRoot 'Run-Windows.ps1') @options
 $logs = @(Get-ChildItem -LiteralPath "$session/logs" -Filter '*.stderr.log' -File)
 if ($logs.Count -ne 1 -or !(Select-String -LiteralPath $logs[0].FullName -SimpleMatch "stopped after $($options.FrameLimit) frames" -Quiet)) {
     throw 'The guest did not reach the requested frame limit.'
 }
+$waits = @(Select-String -LiteralPath $logs[0].FullName -Pattern '\[ee-live .*game waits')
+$mode = if ($WithSetup) { 'setup requested' } else { 'cold profile' }
+Write-Host "Blocking EE compilations during play ($mode): $($waits.Count)"
 foreach ($n in $frames) {
     $file = Join-Path "$session/frames" ('frame_{0:D5}.ppm' -f $n)
     if (!(Test-Path -LiteralPath $file -PathType Leaf) -or (Get-Item -LiteralPath $file).Length -lt 16) {
