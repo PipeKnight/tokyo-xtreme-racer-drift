@@ -148,6 +148,8 @@ def warm(args):
             PS2_EE_CXX=str(args.compiler), PS2_VU_CXX=str(args.compiler),
             PS2_EE_LIVE_BG="0", PS2_EE_LIVE_QUICK="off",
             PS2_EE_LIVE_REPEATED_INTERPRET="1",
+            # Raising the clang++ wrapper later leaves existing clang workers at low priority.
+            PS2_VU_LIVE_PRIORITY="normal", PS2_VU_LIVE_JOBS="2",
             PS2_VU_LIVE_DRAIN="1",
             # Threaded headless runs call _Exit before the VU setup drain.
             PS2_LANGUAGE="1", PS2_THREADS="0", TEMP=directory, TMP=directory, TMPDIR=directory,

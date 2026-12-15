@@ -88,7 +88,7 @@ try {
     $env:PS2_JOBS = [string]$Jobs
     & $environment -Quiet -Keep 'MSYSTEM', 'PS2_JOBS', 'PS2_GS', 'PS2_GPU_BACKEND', 'PS2_EE_LIVE_BG', 'PS2_LANGUAGE',
         'PS2_SCALE', 'PS2_INTERP_RANGE', 'PS2_TILE_THREAD', 'PS2_GPU_SUBMIT_THREAD', 'PS2_GPU_LOW_POWER', 'PS2_PAD_PROFILE',
-        'PS2_WHEEL_FFB', 'PS2_WHEEL_FFB_INVERT',
+        'PS2_WHEEL_FFB', 'PS2_WHEEL_FFB_INVERT', 'PS2_VU_LIVE_PRIORITY', 'PS2_VU_LIVE_JOBS',
         'PS2_GS_NATIVE32', 'PS2_GS_NATIVE_TRIANGLES', 'PS2_GS_DECODE_SPRITE', 'PS2_GS_TILE_BOUNDS'
     $env:GIT_CEILING_DIRECTORIES = $setup
     $git = Join-Path $toolchain 'mingit/cmd/git.exe'
@@ -170,6 +170,11 @@ try {
     $env:PS2_EE_LIVE = Join-Path $runtime 'ee'
     $env:PS2_VU_LIVE = Join-Path $runtime 'vu'
     $env:PS2_VU_CXX = $compiler
+    # Keep interactive play at the backend default. Bound unattended capture workers.
+    if ($Headless) {
+        if (!$env:PS2_VU_LIVE_PRIORITY) { $env:PS2_VU_LIVE_PRIORITY = 'normal' }
+        if (!$env:PS2_VU_LIVE_JOBS) { $env:PS2_VU_LIVE_JOBS = '2' }
+    }
     $env:PS2_EE_CXX = $compiler
     $env:PS2_EE_LIVE_REPEATED_INTERPRET = '1'
     if (!$env:PS2_LANGUAGE) { $env:PS2_LANGUAGE = '1' }

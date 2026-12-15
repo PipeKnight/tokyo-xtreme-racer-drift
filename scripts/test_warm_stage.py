@@ -26,6 +26,8 @@ class StageTests(unittest.TestCase):
     def simulate(self, command, work, env, log, progress):
         self.assertEqual(env["PS2_THREADS"], "0")
         self.assertEqual(env["PS2_VU_LIVE_DRAIN"], "1")
+        self.assertEqual(env["PS2_VU_LIVE_PRIORITY"], "normal")
+        self.assertEqual(env["PS2_VU_LIVE_JOBS"], "2")
         for kind in ("ee", "vu"):
             (work / kind).mkdir()
             (work / kind / ("12345678-unit" + (".dll" if os.name == "nt" else ".so"))).write_bytes(b"exe")

@@ -42,11 +42,13 @@ After Prepare, run `.\scripts\Test-Route.ps1 -Disc $disc` with the same setup an
 
 Windows x64, NVIDIA RTX 4070, headless Vulkan, 1×. These checks cover the supplied disc variants only. Separate cold builds shared development tools and backend source on this PC. The disc inspector selected only the intended game across five local images.
 
-- Category Challenge loaded the Daihatsu Mira L502S and started a daytime Hakone downhill battle. The scripted drive lost on SP at 00:23.366. The result screen and replay menu worked.
+- Category Challenge loaded the Daihatsu Mira L502S and started a daytime Hakone downhill battle. The scripted drive lost on SP at 00:23.366. A second 11,930-frame run on a fresh profile reproduced the same result and reached the replay menu.
 - The initial 1,500 frames contained no VU1 gameplay. Setup now opens the Category Challenge showroom. A separate 4,700-frame run produced four EE files and five VU files. A second call reused the cache.
 - On a disposable memory card, Replay Save wrote slot 1. After process exit, a new process using a copy of that card went to Replay Theater, Category Challenge and displayed the same car, route and time. Selecting the replay loaded Hakone. A replay is separate from career progression.
 - One local developer snapshot failed on Windows with a sharing violation. The new run from frame zero reached the result without that snapshot. The route script uses no snapshots.
 - Pending game checks include Conquest save and reload, a winning run and continuous replay playback.
+
+Setup and unattended captures now start up to two VU compiler jobs at normal priority. Raising the priority of a compiler wrapper after launch can leave its child processes at low priority. Interactive play keeps the backend defaults.
 
 ### Release checks still open
 
