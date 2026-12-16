@@ -165,6 +165,7 @@ try {
         'ps2-native-recomp-z-readback-limit.patch',
         'ps2-native-recomp-z-exact-gs-reads.patch',
         'ps2-native-recomp-z-batch-base-sprites.patch',
+        'ps2-native-recomp-v0.0.5-gs-upload-cache-overlap.patch',
         'ps2-native-recomp-z-auto-scale.patch') {
         if ($Direct) { break }
         $patch = Join-Path $root "patches/$patchName"
