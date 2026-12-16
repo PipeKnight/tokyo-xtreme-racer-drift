@@ -158,6 +158,7 @@ try {
         'ps2-native-recomp-pad-shoulders.patch',
         'ps2-native-recomp-virtual-trigger-range.patch', 'ps2-native-recomp-z-audio-stall.patch',
         'ps2-native-recomp-z-audio-start.patch',
+        'ps2-native-recomp-z-audio-tempo.patch',
         'ps2-native-recomp-z-card-write.patch', 'ps2-native-recomp-z-picture-filters.patch',
         'ps2-native-recomp-z-sound-headroom.patch',
         'ps2-native-recomp-z-log-exit.patch',
@@ -174,6 +175,12 @@ try {
             $ErrorActionPreference = 'Continue'
             & (Get-TxrCommandPath $git) -C $backend apply --check --reverse --no-index $patch 2>$null
             $applied = $LASTEXITCODE -eq 0
+            # The tempo patch extends the stall guard on a reused backend.
+            if (!$applied -and $patchName -eq 'ps2-native-recomp-z-audio-stall.patch') {
+                $tempoPatch = Join-Path $root 'patches/ps2-native-recomp-z-audio-tempo.patch'
+                & $git -C $backend apply --check --reverse --no-index $tempoPatch 2>$null
+                $applied = $LASTEXITCODE -eq 0
+            }
             # The USB extension changes the window hooks made by both pad patches.
             if (!$applied -and $patchName -in @('ps2-native-recomp-racing-triggers.patch', 'ps2-native-recomp-wheel.patch')) {
                 $feedbackPatch = Join-Path $root 'patches/ps2-native-recomp-wheel2-feedback.patch'
