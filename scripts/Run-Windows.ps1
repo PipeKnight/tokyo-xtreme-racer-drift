@@ -170,7 +170,9 @@ try {
         'ps2-native-recomp-z-batch-base-sprites.patch',
         'ps2-native-recomp-v0.0.5-gs-upload-cache-overlap.patch',
         'ps2-native-recomp-z-auto-scale.patch',
-        'ps2-native-recomp-z-sdl-auto-scale.patch') {
+        'ps2-native-recomp-z-sdl-auto-scale.patch',
+        'ps2-native-recomp-z-sustained-load.patch',
+        'ps2-native-recomp-z-vram-scale.patch') {
         if ($Direct) { break }
         $patch = Join-Path $root "patches/$patchName"
         try {
