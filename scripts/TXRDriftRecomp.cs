@@ -24,6 +24,7 @@ internal static class TXRDriftRecomp
         "TXRDriftRecomp-Windows-x64.exe [--disc PATH] [--data-dir PATH] [--setup-dir PATH]\n" +
         "              [--prepare | --inspect-disc | --direct]\n" +
         "              [--fullscreen | --windowed] [--widescreen]\n" +
+        "              [--presentation standard|sdl]\n" +
         "              [--window-size WIDTHxHEIGHT] [--render-scale 1..4|auto]\n" +
         "              [--controller-layout classic|racing-triggers|wheel]\n" +
         "              [--vsync auto|on|off]\n" +
@@ -88,6 +89,12 @@ internal static class TXRDriftRecomp
                 case "--no-save": options.Add("-NoSave"); break;
                 case "--headless": options.Add("-Headless"); break;
                 case "--frame-limit": AddOption(options, "-FrameLimit", Value(args, ref i)); break;
+                case "--presentation":
+                    string presentation = Value(args, ref i).ToLowerInvariant();
+                    if (presentation != "standard" && presentation != "sdl")
+                        throw new ArgumentException("Presentation must be standard or sdl.");
+                    AddOption(options, "-Presentation", presentation);
+                    break;
                 case "--render-scale": AddOption(options, "-RenderScale", Value(args, ref i)); break;
                 case "--controller-layout":
                     string layout = Value(args, ref i);
