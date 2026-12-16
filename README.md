@@ -116,6 +116,12 @@ python -B .\scripts\Check-Display.py $exe $disc $setup --fullscreen
 
 This launches short, visible tests with saves disabled. The script compares the requested dimensions with the SDL client area and the actual WebGPU surface and viewport. On a 3440×1440 surface, the expected centered image is 1920×1440 at 4:3 and 2560×1440 at 16:9. The rest of the window contains side bars. This check covers presentation geometry. Check game cameras, HUD, mirrors and road visibility separately during play.
 
+## Checking the render size
+
+After rebuilding the Windows runner from this source, check the window title during gameplay. The GPU path shows the active multiplier and the size of the image it generates before fitting it to the window. For example, `2x 1024x896` means the game supplied a 512 by 448 picture. The title samples the renderer about once a second. A brief transition can occur between samples.
+
+The window dimensions, the picture aspect ratio and the internal render scale are independent. Changing the output size alone cannot widen the camera view. When reporting a display issue, include the title reading, the scene and whether you used Auto. Remove personal paths before sharing logs.
+
 ## Automatic render scale
 
 Select **Auto (2x to 1x)** under render scale or pass `--render-scale auto` after preparing the updated runner. The GPU renderer starts at 2x and compiles the 1x shaders before gameplay. Startup takes longer. The output window and aspect ratio stay unchanged.
