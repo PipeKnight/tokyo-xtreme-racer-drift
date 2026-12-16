@@ -22,7 +22,7 @@
 +    wgpuDevicePoll(g_device, true, nullptr);
 +    const double ms = std::chrono::duration<double, std::milli>(
 +        std::chrono::steady_clock::now() - start).count();
-+    std::fprintf(stderr, "[gpu] Intel Vulkan startup uploads drained in %.3f ms\n", ms);
++    std::fprintf(stderr, "[gpu] Intel GPU startup uploads drained in %.3f ms\n", ms);
 +}
 +#endif
  WGPUBuffer g_vram = nullptr, g_tables = nullptr, g_params = nullptr, g_data = nullptr, g_clut = nullptr, g_scratch = nullptr, g_readback = nullptr, g_decoded = nullptr;
@@ -37,7 +37,7 @@
      if (wgpuAdapterGetInfo(adapter, &info) == WGPUStatus_Success) {
          selected_dx12 = info.backendType == WGPUBackendType_D3D12;
 +#ifdef _WIN32
-+        g_prime_startup_uploads = info.backendType == WGPUBackendType_Vulkan &&
++        g_prime_startup_uploads = (info.backendType == WGPUBackendType_Vulkan || info.backendType == WGPUBackendType_D3D12) &&
 +                                  info.vendorID == 0x8086 && info.adapterType == WGPUAdapterType_IntegratedGPU &&
 +                                  os::env("PS2_GPU_PRIME_UPLOAD") != "0";
 +#endif
