@@ -1,8 +1,18 @@
 # Tokyo Xtreme Racer Drift for Windows
 
-**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.2/TXRDriftRecomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.2/TXRDriftRecomp-v0.1.2-Windows-x64.zip) · [v0.1.2 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v0.1.2)
+**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.3/TXRDriftRecomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.3/TXRDriftRecomp-v0.1.3-Windows-x64.zip) · [v0.1.3 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v0.1.3)
 
 Prepare a native runner from your own PlayStation 2 disc with [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/157e1781de61c1b338986a8f6350024838c048f1). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
+
+## Wide race camera
+
+Choose **Picture format → Wide race camera (fit window)** in RecompLauncher or run the EXE with `--wide-camera --fullscreen`. For a window try `--wide-camera --window-size 1680x720`. Run setup again before using `--direct`.
+
+This option expands the horizontal field of view to fit the window up to 32:9. The original vertical framing is preserved. The HUD stays near the center. Render scale and frame timing are independent. The default 4:3 mode and the old `--widescreen` request are still available.
+
+I compared a race camera at 21:9 with the same scene at 4:3 on Windows. Menus, replays, other cameras and other disc editions may differ. Objects near the edges can appear late if the game culls them. Use 4:3 to restore the original framing.
+
+The [PCSX2 widescreen patch collection](https://github.com/PCSX2/pcsx2_patches) provided useful background on the original camera parameters. This implementation checks the paired camera data at runtime and computes the width from the current window.
 
 ## Window presentation
 
@@ -186,7 +196,7 @@ On Windows 11 x64, a fresh player directory with spaces and brackets reused a de
 
 The released executable used Vulkan in a test profile with the recovery preference present, Direct3D 12 with an explicit override and Vulkan again after the override was removed. The 3× and 4× checks covered 500 opening frames each. For racing, start at 1×. Ultrawide windows preserve the requested aspect ratio with side bars.
 
-### Changes in v0.1.2
+### Changes in v0.1.3
 
 Auto Scale starts at 2x and can switch to 1x during play. The renderer prepares the 1x shaders at startup to reduce pauses. The F1 menu applies the final resolution choice when you finish adjusting it.
 

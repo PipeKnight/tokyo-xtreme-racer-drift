@@ -17,13 +17,13 @@ using System.Windows.Forms;
 
 internal static class TXRDriftRecomp
 {
-    internal const string Version = "0.1.2";
+    internal const string Version = "0.1.3";
     private const string Backend = "ps2-native-recomp-157e1781de61c1b338986a8f6350024838c048f1.zip";
     private const string Help =
         "Tokyo Xtreme Racer Drift Recomp\n\n" +
         "TXRDriftRecomp-Windows-x64.exe [--disc PATH] [--data-dir PATH] [--setup-dir PATH]\n" +
         "              [--prepare | --inspect-disc | --direct]\n" +
-        "              [--fullscreen | --windowed] [--widescreen]\n" +
+        "              [--fullscreen | --windowed] [--widescreen] [--wide-camera]\n" +
         "              [--presentation standard|sdl]\n" +
         "              [--window-size WIDTHxHEIGHT] [--render-scale 1..4|auto]\n" +
         "              [--controller-layout classic|racing-triggers|wheel]\n" +
@@ -85,6 +85,7 @@ internal static class TXRDriftRecomp
                 case "--direct": direct = true; break;
                 case "--fullscreen": fullscreen = true; break;
                 case "--windowed": fullscreen = false; break;
+                case "--wide-camera": options.Add("-WideCamera"); break;
                 case "--widescreen": options.Add("-Widescreen"); break;
                 case "--no-save": options.Add("-NoSave"); break;
                 case "--headless": options.Add("-Headless"); break;
@@ -184,7 +185,7 @@ internal static class TXRDriftRecomp
             for (int i = 6; i < command.Count; i++)
             {
                 string key = command[i].Substring(1);
-                bool flag = key == "Fullscreen" || key == "Widescreen" || key == "Headless" || key == "NoSave";
+                bool flag = key == "Fullscreen" || key == "WideCamera" || key == "Widescreen" || key == "Headless" || key == "NoSave";
                 start.EnvironmentVariables["TXR_KEY_" + count] = key;
                 start.EnvironmentVariables["TXR_ARG_" + count] = flag ? "" : command[++i];
                 count++;
