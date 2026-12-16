@@ -4,6 +4,19 @@
 
 Prepare a native runner from your own PlayStation 2 disc with [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/157e1781de61c1b338986a8f6350024838c048f1). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
 
+## Checking FPS and internal resolution
+
+In windowed mode, compare fixed 1x and 2x on the same stretch of road.
+The title shows the measured guest refresh rate and its 50 or 60 Hz target.
+A refresh can repeat a picture. Use the rendered dimensions to check internal
+resolution separately from the window size.
+
+After a Windows session, look for a `[report]` line in the launcher output.
+For example, `refresh-2x=1024x896/59.9of60Hz/n=12` means a median of 59.9
+refreshes per second across 12 samples at that render size. Sampling skips
+startup, the F1 menu and scale transitions. For long logs only the beginning
+and end are read. Missing samples do not imply a zero frame rate.
+
 ## Wide race camera
 
 Choose **Picture format → Wide race camera (fit window)** in RecompLauncher or run the EXE with `--wide-camera --fullscreen`. For a window try `--wide-camera --window-size 1680x720`. Run setup again before using `--direct`.
