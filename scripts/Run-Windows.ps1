@@ -271,8 +271,35 @@ try {
         }
         Push-Location -LiteralPath $buildRoot
         try {
-            & (Get-TxrCommandPath (Join-Path $buildTools 'mingit/usr/bin/bash.exe')) scripts/port.sh $game $discUnix --native-only --no-explore
-            if ($LASTEXITCODE -or !(Test-Path -LiteralPath $runner -PathType Leaf)) {
+            # Some launchers keep only the last lines of setup output.
+            $buildTail = New-Object 'System.Collections.Generic.Queue[string]'
+            $firstError = $null
+            $buildExit = $null
+            try {
+                # Windows PowerShell tags native stderr as non-terminating errors.
+                $ErrorActionPreference = 'Continue'
+                $global:LASTEXITCODE = $null
+                & (Get-TxrCommandPath (Join-Path $buildTools 'mingit/usr/bin/bash.exe')) scripts/port.sh $game $discUnix --native-only --no-explore 2>&1 | ForEach-Object {
+                    $line = $_.ToString()
+                    Write-Host $line
+                    $line = $line.Substring(0, [Math]::Min(2048, $line.Length))
+                    if (!$firstError -and $line -match '(?i)error:|cmake error|^failed:|permission denied|no such file') {
+                        $firstError = $line
+                    }
+                    if ($buildTail.Count -eq 100) { [void]$buildTail.Dequeue() }
+                    $buildTail.Enqueue($line)
+                }
+                $buildExit = $LASTEXITCODE
+            } finally { $ErrorActionPreference = 'Stop' }
+            if ($buildExit -ne 0 -or !(Test-Path -LiteralPath $runner -PathType Leaf)) {
+                if ($DataDirectory) {
+                    try {
+                        $logs = [IO.Directory]::CreateDirectory((Join-Path $DataDirectory 'logs')).FullName
+                        $details = @("Build exit code $buildExit", $firstError) + $buildTail.ToArray()
+                        [IO.File]::WriteAllLines((Join-Path $logs 'last-build-error.txt'), [string[]]$details)
+                        Write-Host 'Build details saved to logs/last-build-error.txt. Remove personal paths before sharing.'
+                    } catch { Write-Warning 'Could not save the build log.' }
+                }
                 throw 'Native runner build failed.'
             }
             [IO.File]::WriteAllText($ready, $runnerRevision)
