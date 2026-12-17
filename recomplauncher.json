@@ -16,7 +16,8 @@
         }
       ],
       "check": {
-        "iso9660": "BUILD.TOC"
+        "iso9660": "BUILD.TOC",
+        "ids": ["SLUS-21236", "SLPM-65246", "SLKA-25063"]
       }
     }
   ],

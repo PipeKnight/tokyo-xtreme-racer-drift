@@ -1,8 +1,16 @@
 # Tokyo Xtreme Racer Drift for Windows
 
-**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.4/TXRDriftRecomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.4/TXRDriftRecomp-v0.1.4-Windows-x64.zip) · [v0.1.4 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v0.1.4)
+**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.5/TXRDriftRecomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.5/TXRDriftRecomp-v0.1.5-Windows-x64.zip) · [v0.1.5 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v0.1.5)
 
 Prepare a native runner from your own PlayStation 2 disc with [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/157e1781de61c1b338986a8f6350024838c048f1). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
+
+## Changes in v0.1.5
+
+RecompLauncher Easy Setup now checks the disc boot ID and the root file `BUILD.TOC`. The game still verifies its own archives and program before building. No whole-disc hash is required.
+
+If Easy Setup rejects a different pressing, try the portable EXE directly. It still checks the disc structure independently of the launcher ID list. Please report the boot ID and region, without uploading game files.
+
+Known boot IDs for Easy Setup include `SLUS-21236`, `SLPM-65246`, `SLKA-25063`. Regional IDs are candidates for recognition. They do not certify gameplay on every release. See the [RecompLauncher input guide](https://github.com/elripalda/RecompLauncher/blob/main/docs/DEVELOPERS.md#ids-for-each-console) and [PCSX2 game index](https://github.com/PCSX2/pcsx2/blob/master/bin/resources/GameIndex.yaml).
 
 ## Changes in v0.1.4
 
