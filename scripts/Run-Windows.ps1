@@ -43,7 +43,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $local = Join-Path $root 'local'
 $setup = if ($SetupDirectory) { [IO.Path]::GetFullPath($SetupDirectory) } else { Join-Path $local 'setup' }
 $backendRevision = '157e1781de61c1b338986a8f6350024838c048f1'
-$runnerRevision = 'txrd-13'
+$runnerRevision = 'txrd-14'
 $backend = Join-Path $setup "ps2-native-recomp-$backendRevision"
 $toolchain = if ($ToolsDirectory) { (Resolve-Path -LiteralPath $ToolsDirectory).Path } else { Join-Path $setup 'portable' }
 $archive = if ($BackendArchive) { (Resolve-Path -LiteralPath $BackendArchive).Path } else {
@@ -191,7 +191,8 @@ try {
         'ps2-native-recomp-z-sample-spans.patch',
         'ps2-native-recomp-z-vram-scale.patch',
         'ps2-native-recomp-z-wide-camera.patch',
-        'ps2-native-recomp-z-window-cadence.patch') {
+        'ps2-native-recomp-z-window-cadence.patch',
+        'ps2-native-recomp-z-zz-display-queue.patch') {
         if ($Direct) { break }
         $patch = Join-Path $root "patches/$patchName"
         try {
