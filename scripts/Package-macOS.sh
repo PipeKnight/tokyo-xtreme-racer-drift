@@ -31,6 +31,9 @@ except BlockingIOError:
 PY
 chmod +x "$res/tools/flock"
 bash -n "$res/AppRun"
+test -x /opt/homebrew/bin/bash
+test -x /opt/homebrew/opt/gnu-sed/libexec/gnubin/sed
+test -x /opt/homebrew/opt/coreutils/libexec/gnubin/sha256sum
 python3 - "$res" "$base" "$version" <<'PY'
 import json, plistlib, sys
 from pathlib import Path
@@ -52,7 +55,7 @@ hdiutil create -quiet -volname "$base" -srcfolder "$stage/distribution" -format 
 hdiutil attach -quiet -nobrowse -readonly -mountpoint "$stage/mount" "$dmg"
 trap 'hdiutil detach -quiet "$stage/mount"' EXIT
 exe="$stage/mount/$base.app/Contents/MacOS/$base"
-lipo -verify_arch arm64 "$exe"
+lipo "$exe" -verify_arch arm64
 "$exe" --version | grep -F " $version"
 "$exe" --help | grep -i 'disc'
 # Exercise the mounted app and build both translators from the patched tree.
@@ -68,6 +71,6 @@ trap - EXIT
 (
     cd "${backend[0]}"
     bash scripts/setup.sh --native-only
-    for tool in eerecomp vurecomp; do lipo -verify_arch arm64 "build/tools/$tool"; done
+    for tool in eerecomp vurecomp; do lipo "build/tools/$tool" -verify_arch arm64; done
 )
 (cd build/mac && shasum -a 256 "$target.dmg" > SHA256SUMS && shasum -a 256 -c SHA256SUMS)
