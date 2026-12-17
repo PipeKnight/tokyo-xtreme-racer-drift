@@ -30,7 +30,7 @@ $resources = [ordered]@{
     "support/sources/$backend" = $archive
 }
 foreach ($patch in Get-ChildItem -LiteralPath (Join-Path $root 'patches') -File) {
-    if ($patch.Name -ne 'LICENSE' -and $patch.Name -notmatch '^ps2-native-recomp-[a-zA-Z0-9.-]+\.patch$') {
+    if ($patch.Name -notin @('LICENSE', 'vu1-migration.diff') -and $patch.Name -notmatch '^ps2-native-recomp-[a-zA-Z0-9.-]+\.patch$') {
         throw "Unexpected patch resource $($patch.Name)"
     }
     $resources["support/patches/$($patch.Name)"] = $patch.FullName
