@@ -252,3 +252,7 @@ Source builds also honor `PS2_GPU_BACKEND` and the saved Vulkan preference durin
 ### Checks still open
 
 Test the published listing in the RecompLauncher desktop client once available. Check sustained performance on other GPUs, additional career events and physical wheel calibration. Keep physical force feedback off until steering forces and motor stops are verified on hardware.
+
+## Low Spec in development builds
+
+See [Low Spec and single-core settings](docs/low-spec.md) for the two optional CPU profiles and a comparison procedure.

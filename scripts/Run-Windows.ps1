@@ -9,7 +9,7 @@ param(
     [ValidateRange(1, 16)][int]$Jobs = 8,
     [ValidateRange(0, 100000)][int]$FrameLimit = 0,
     [ValidateSet('Standard','SDL')][string]$Presentation,
-    [ValidateSet('1', '2', '3', '4', 'auto')][string]$RenderScale,
+    [ValidateSet('1', '2', '3', '4', 'auto', 'low-spec', 'low-spec-single')][string]$RenderScale,
     [ValidateSet('Auto','On','Off')][string]$VSync = 'Auto',
     [ValidateSet('classic', 'racing-triggers', 'wheel')][string]$ControllerLayout,
     [ValidatePattern('^[0-9]{3,4}x[0-9]{3,4}$')][string]$WindowSize,
@@ -38,6 +38,9 @@ if ($WindowSize) {
     if ([int]$width -lt 320 -or [int]$width -gt 7680 -or [int]$height -lt 240 -or [int]$height -gt 4320) {
         throw 'Use a width of 320 to 7680 and a height of 240 to 4320.'
     }
+}
+if ($RenderScale -in @('low-spec', 'low-spec-single') -or ([Environment]::ProcessorCount -le 2 -and !$PSBoundParameters.ContainsKey('Jobs'))) {
+    $Jobs = [Math]::Min(2, $Jobs)
 }
 $root = Split-Path -Parent $PSScriptRoot
 $local = Join-Path $root 'local'
@@ -382,6 +385,15 @@ try {
         }
     } elseif ($Presentation -eq 'Standard') {
         $env:PS2_SDL_RENDERER = $null
+    }
+    if ($RenderScale -in @('low-spec', 'low-spec-single')) {
+        if ($RenderScale -eq 'low-spec-single' -and !$Headless) { $env:PS2_ONE_THREAD = '1' }
+        $RenderScale = '1'
+        $env:PS2_HW_CHECK_THREADS = '0'
+        $env:PS2_NO_VU_THREAD = '1'
+        $env:PS2_VU_LIVE_JOBS = '1'
+        $env:PS2_EE_LIVE_JOBS = '1'
+        if (!$WindowSize -and !$Fullscreen -and !$Headless) { $WindowSize = '640x480' }
     }
     if ($RenderScale) {
         $env:PS2_AUTO_SCALE = if ($RenderScale -eq 'auto') { '1' } else { '0' }

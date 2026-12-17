@@ -33,7 +33,7 @@ def report_video(log_path, requested):
     """Emit only known fields to launchers that collect console output."""
     # Do not forward arbitrary log lines, arguments, file paths or environment values.
     fields = {}
-    if requested in ("1", "2", "3", "4", "auto"):
+    if requested in ("1", "2", "3", "4", "auto", "low-spec", "low-spec-single"):
         fields["requested-scale"] = requested
     patterns = (
         ("window", rb"\[video\] requested [0-9]+x[0-9]+, SDL ([0-9]{1,5}x[0-9]{1,5}), .*"),
@@ -128,7 +128,14 @@ def launch(args, disc, backend, identity, slot):
         env["PS2_SDL_RENDERER"] = "1"
     elif presentation == "standard":
         env.pop("PS2_SDL_RENDERER", None)
-    if args.RenderScale:
+    if args.RenderScale in ("low-spec", "low-spec-single"):
+        if args.RenderScale == "low-spec-single" and not args.Headless:
+            env["PS2_ONE_THREAD"] = "1"
+        env.update(PS2_AUTO_SCALE="0", PS2_SCALE="1", PS2_HW_CHECK_THREADS="0", PS2_NO_VU_THREAD="1",
+                   PS2_VU_LIVE_JOBS="1", PS2_EE_LIVE_JOBS="1")
+        if not (args.WindowSize or args.Fullscreen or args.Headless):
+            env["PS2_WINDOW_SIZE"] = "640x480"
+    elif args.RenderScale:
         env["PS2_AUTO_SCALE"] = "1" if args.RenderScale == "auto" else "0"
         env["PS2_SCALE"] = "2" if args.RenderScale == "auto" else args.RenderScale
     if args.ControllerLayout:
@@ -189,7 +196,7 @@ def main():
     parser.add_argument("-WindowSize")
     parser.set_defaults(DiscLanguage="english")
     parser.add_argument("-Presentation", type=str.lower, choices=("standard", "sdl"))
-    parser.add_argument("-RenderScale", choices=("1", "2", "3", "4", "auto"))
+    parser.add_argument("-RenderScale", choices=("1", "2", "3", "4", "auto", "low-spec", "low-spec-single"))
     parser.add_argument("-ControllerLayout", choices=("classic", "racing-triggers", "wheel"))
     parser.add_argument("-FrameLimit", type=int, default=0)
     args = parser.parse_args()

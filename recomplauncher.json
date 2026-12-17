@@ -157,6 +157,20 @@
             "--render-scale",
             "4"
           ]
+        },
+        {
+          "label": "Low Spec (1x, fewer workers)",
+          "args": [
+            "--render-scale",
+            "low-spec"
+          ]
+        },
+        {
+          "label": "Low Spec (1x, single core)",
+          "args": [
+            "--render-scale",
+            "low-spec-single"
+          ]
         }
       ]
     },
