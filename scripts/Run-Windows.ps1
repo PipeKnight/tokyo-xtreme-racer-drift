@@ -43,7 +43,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $local = Join-Path $root 'local'
 $setup = if ($SetupDirectory) { [IO.Path]::GetFullPath($SetupDirectory) } else { Join-Path $local 'setup' }
 $backendRevision = '157e1781de61c1b338986a8f6350024838c048f1'
-$runnerRevision = 'txrd-15'
+$runnerRevision = 'txrd-16'
 $backend = Join-Path $setup "ps2-native-recomp-$backendRevision"
 $toolchain = if ($ToolsDirectory) { (Resolve-Path -LiteralPath $ToolsDirectory).Path } else { Join-Path $setup 'portable' }
 $archive = if ($BackendArchive) { (Resolve-Path -LiteralPath $BackendArchive).Path } else {
@@ -157,6 +157,20 @@ try {
         'PS2_GS_NATIVE32', 'PS2_GS_NATIVE_TRIANGLES', 'PS2_GS_DECODE_SPRITE', 'PS2_GS_TILE_BOUNDS'
     $env:GIT_CEILING_DIRECTORIES = $setup
     $git = Join-Path $toolchain 'mingit/cmd/git.exe'
+    # The previous release already has the GPU part of the shared patch.
+    # Repair just the old generator before checking the full patch in reverse.
+    $migration = Join-Path $root 'patches/vu1-migration.diff'
+    try {
+        $ErrorActionPreference = 'Continue'
+        & $git -C $backend apply --check --no-index $migration 2>$null
+        $needsMigration = $LASTEXITCODE -eq 0
+    } finally {
+        $ErrorActionPreference = 'Stop'
+    }
+    if ($needsMigration) {
+        & $git -C $backend apply --no-index $migration
+        if ($LASTEXITCODE) { throw 'Could not update the cached VU1 compiler.' }
+    }
     foreach ($patchName in 'ps2-native-recomp-v0.0.5-windows-setup.patch',
         'ps2-native-recomp-txr-compiler-path.patch',
         'ps2-native-recomp-vu1-setup-drain.patch',
