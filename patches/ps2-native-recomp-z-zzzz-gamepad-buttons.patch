@@ -191,6 +191,13 @@
 +}
  
  SDL_Window *g_window = nullptr;
+@@ -821,5 +821,5 @@
+             if (v <= 2000 || (pressed & bit)) return;
+             pressed |= bit;
+-            pressure = static_cast<std::uint8_t>(std::max(1, v * 255 / 32767));
++            pressure = static_cast<std::uint8_t>((v * 255 + 16383) / 32767);
+         };
+         trigger(SDL_CONTROLLER_AXIS_TRIGGERLEFT, left_trigger, l2);
 @@ -830,5 +838,5 @@
          if (shifted[port] & kL1) physical |= kL2;
          if (shifted[port] & kR1) physical |= kR2;
@@ -238,7 +245,7 @@
          std::vector<int> changed;
 --- a/host/pad_test.cpp
 +++ b/host/pad_test.cpp
-@@ -373,4 +373,62 @@
+@@ -373,4 +373,72 @@
  
      std::printf("sticks\n");
 +    // Use fixed physical menu controls even after swapping both confirm and back in the game.
@@ -274,6 +281,16 @@
 +    swapped = poll_state(0);
 +    check(std::abs(swapped[racing ? 15 : 20] - 127) <= 2, "analog pressure resumes after swapped button release");
 +    trigger(0, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 0);
++    for (auto side : {SDL_CONTROLLER_AXIS_TRIGGERLEFT, SDL_CONTROLLER_AXIS_TRIGGERRIGHT}) {
++        const bool right = side == SDL_CONTROLLER_AXIS_TRIGGERRIGHT;
++        const int byte = racing ? (right ? 15 : 16) : (right ? 20 : 19);
++        for (int raw : {32766, 32767}) {
++            axis(0, side, raw);
++            check(poll_state(0)[byte] == 255, "full trigger reaches 255 after a button swap");
++        }
++        trigger(0, side, 0);
++        check(poll_state(0)[byte] == 0, "released trigger returns to zero after a button swap");
++    }
 +    edit_pad();
 +    tap(SDL_CONTROLLER_BUTTON_A);
 +    for (int i = 0; i < 4; ++i) tap(SDL_CONTROLLER_BUTTON_DPAD_DOWN);
