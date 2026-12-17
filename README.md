@@ -4,6 +4,10 @@
 
 Prepare a native runner from your own PlayStation 2 disc with [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/157e1781de61c1b338986a8f6350024838c048f1). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
 
+## Changes in v0.1.6
+
+The quick menu preserves buffered audio. The keyboard guide now shows the correct PS2 button labels. SDL presentation now overlaps drawing and downloads at high render scales. At 3x and 4x, eligible interlaced frames transfer half as many bytes while preserving every output row.
+
 ## Changes in v0.1.5
 
 RecompLauncher Easy Setup now checks the disc boot ID and the root file `BUILD.TOC`. The game still verifies its own archives and program before building. No whole-disc hash is required.
