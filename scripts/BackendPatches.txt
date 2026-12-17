@@ -40,3 +40,4 @@ ps2-native-recomp-z-wide-camera.patch
 ps2-native-recomp-z-window-cadence.patch
 ps2-native-recomp-z-zz-display-queue.patch
 ps2-native-recomp-z-zzz-vector-and-fields.patch
+ps2-native-recomp-z-zzzz-gamepad-buttons.patch
