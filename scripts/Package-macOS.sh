@@ -55,6 +55,19 @@ exe="$stage/mount/$base.app/Contents/MacOS/$base"
 lipo -verify_arch arm64 "$exe"
 "$exe" --version | grep -F " $version"
 "$exe" --help | grep -i 'disc'
+# Exercise the mounted app and build both translators from the patched tree.
+touch "$stage/invalid.iso"
+rc=0
+"$exe" --inspect-disc --disc "$stage/invalid.iso" --data-dir "$stage/test directory" 2>"$stage/inspect.log" || rc=$?
+cat "$stage/inspect.log"
+[[ $rc == 1 || $rc == 2 ]]
+grep -q 'not an ISO 9660 image' "$stage/inspect.log"
+backend=("$stage/test directory/cache/setup"/mac-ps2-native-recomp-*)
 hdiutil detach -quiet "$stage/mount"
 trap - EXIT
+(
+    cd "${backend[0]}"
+    bash scripts/setup.sh --native-only
+    for tool in eerecomp vurecomp; do lipo -verify_arch arm64 "build/tools/$tool"; done
+)
 (cd build/mac && shasum -a 256 "$target.dmg" > SHA256SUMS && shasum -a 256 -c SHA256SUMS)

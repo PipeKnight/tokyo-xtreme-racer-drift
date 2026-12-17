@@ -54,8 +54,10 @@ tar -xzf "$stage/$base.tar.gz" -C "$stage/unpacked"
 # Validate the complete patch stack before accepting a package, without retail data.
 touch "$stage/invalid.iso"
 rc=0
-"$stage/unpacked/AppRun" --data-dir "$stage/test" --inspect-disc --disc "$stage/invalid.iso" || rc=$?
-[[ $rc == 2 ]]
+"$stage/unpacked/AppRun" --data-dir "$stage/test" --inspect-disc --disc "$stage/invalid.iso" 2>"$stage/disc.log" || rc=$?
+cat "$stage/disc.log"
+[[ $rc == 1 || $rc == 2 ]]
+grep -q 'not an ISO 9660 image' "$stage/disc.log"
 test -f "$stage"/test/cache/setup/linux-ps2-native-recomp-*/scripts/port.sh
 (
     cd -- "$stage"
