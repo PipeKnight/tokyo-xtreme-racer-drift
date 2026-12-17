@@ -146,6 +146,8 @@ def launch(args, disc, backend, identity, slot):
     if not args.Headless:
         command.append("--window")
     if args.Fullscreen:
+        # Keep the desktop surface in physical pixels on scaled Windows displays.
+        env.setdefault("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2")
         command.append("--fullscreen")
     if getattr(args, "WideCamera", False):
         env["PS2_WIDE_CAMERA"] = "1"

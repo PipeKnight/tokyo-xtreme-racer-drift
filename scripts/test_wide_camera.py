@@ -16,7 +16,7 @@ runner = runpy.run_path(str(Path(__file__).with_name("Run-PreparedWindows.py")))
 
 
 class CameraLauncherTests(unittest.TestCase):
-    def invoke(self, wide, legacy, video="NTSC", scale="2"):
+    def invoke(self, wide, legacy, video="NTSC", scale="2", fullscreen=False, overrides=None):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             build = root / "build" / "native-test"
@@ -28,15 +28,25 @@ class CameraLauncherTests(unittest.TestCase):
                 path.touch()
             args = SimpleNamespace(ToolsDirectory=None, SetupDirectory=root, DataDirectory=root / "player",
                                    WindowSize="3440x1440", Widescreen=legacy, WideCamera=wide,
-                                   Fullscreen=False, Headless=False, NoSave=True, FrameLimit=0,
+                                   Fullscreen=fullscreen, Headless=False, NoSave=True, FrameLimit=0,
                                    RenderScale=scale, ControllerLayout=None, VSync="auto")
             identity = dict(serial="TEST", version="1", video=video)
-            with patch.dict(os.environ, {}, clear=True), patch.object(subprocess, "run") as process, \
+            with patch.dict(os.environ, overrides or {}, clear=True), patch.object(subprocess, "run") as process, \
                     patch.object(subprocess, "CREATE_NO_WINDOW", 0, create=True), \
                     contextlib.redirect_stdout(io.StringIO()):
                 process.return_value.returncode = 0
                 runner["launch"](args, root / "local.iso", root, identity, "test")
             return process.call_args.args[0], process.call_args.kwargs["env"]
+
+    def test_fullscreen_dpi_preserves_explicit_overrides(self):
+        key = "SDL_WINDOWS_DPI_AWARENESS"
+        self.assertNotIn(key, self.invoke(False, False)[1])
+        cmd, env = self.invoke(False, False, fullscreen=True)
+        self.assertIn("--fullscreen", cmd)
+        self.assertEqual(env[key], "permonitorv2")
+        self.assertEqual(env["PS2_SCALE"], "2")
+        _, env = self.invoke(True, False, fullscreen=True, overrides={key: "system"})
+        self.assertEqual(env[key], "system")
 
     def test_scale_does_not_change_guest_clock(self):
         for video, timing in (("NTSC", "--ntsc"), ("PAL", "--pal")):
