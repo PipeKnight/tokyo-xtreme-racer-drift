@@ -56,6 +56,7 @@ hdiutil attach -quiet -nobrowse -readonly -mountpoint "$stage/mount" "$dmg"
 trap 'hdiutil detach -quiet "$stage/mount"' EXIT
 exe="$stage/mount/$base.app/Contents/MacOS/$base"
 lipo "$exe" -verify_arch arm64
+python3 tests/achievements/check.py "$stage/mount/$base.app/Contents/Resources/support"
 "$exe" --version | grep -F " $version"
 "$exe" --help | grep -i 'disc'
 # Exercise the mounted app and build both translators from the patched tree.
