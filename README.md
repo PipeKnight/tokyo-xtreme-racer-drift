@@ -1,8 +1,16 @@
 # Tokyo Xtreme Racer Drift
 
-**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.9/TXRDriftRecomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.9/TXRDriftRecomp-v0.1.9-Windows-x64.zip) · [v0.1.9 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v0.1.9)
+**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.10/TXRDriftRecomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.10/TXRDriftRecomp-v0.1.10-Windows-x64.zip) · [v0.1.10 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v0.1.10)
 
 Prepare a native runner from your own PlayStation 2 disc with [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/157e1781de61c1b338986a8f6350024838c048f1). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
+
+## Changes in v0.1.10
+
+[Release files](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v0.1.10)
+
+Open **F1 → Change keys → Gamepad buttons** to swap any two face buttons, shoulder buttons or stick clicks. The layout is saved across restarts. The quick menu keeps its original controls so you can always undo a swap. Classic and Racing Triggers both support the new layout. Analog pressure now rounds to the nearest byte.
+
+Windows setup now recovers from interrupted extraction of the runtime sources.
 
 ## Changes in v0.1.9
 
@@ -263,7 +271,7 @@ Test the published listing in the RecompLauncher desktop client once available. 
 
 See [Low Spec and single-core settings](docs/low-spec.md) for the two optional CPU profiles and a comparison procedure.
 
-## Gamepad button swaps (source builds)
+## Gamepad button swaps
 
 Open **F1 → Change keys → Gamepad buttons**. On a controller, hold Select (Back) and press Start to open the quick menu. Use the D-pad to highlight a physical button, press the bottom face button to select it, then do the same for the second button. The two PS2 actions trade places. For example, swapping Bottom and Right moves Cross to the right face button and Circle to the bottom one.
 
@@ -273,6 +281,6 @@ The four face buttons, both shoulders and both stick clicks share one layout acr
 
 The Back + LB and Back + RB shortcuts still use the physical shoulders for L2 and R2 in the racing preset.
 
-### Windows setup recovery (source builds)
+### Windows setup recovery
 
 Setup checks the pinned backend archive before unpacking it in a temporary directory. If Windows tar fails, setup retries with .NET. A previously interrupted backend missing required files is moved aside as `incomplete-*` in the same setup folder once the replacement is ready. This recovery leaves your game image and saves in place.
