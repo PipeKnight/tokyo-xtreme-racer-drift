@@ -445,6 +445,8 @@ try {
     $player = [IO.Directory]::CreateDirectory([IO.Path]::GetFullPath($DataDirectory)).FullName
     $runtime = Join-Path $player "cache/$backendRevision/$game"
     $compiler = Join-Path $toolchain 'llvm-mingw/bin/clang++.exe'
+    & (Join-Path $toolchain 'python/python.exe') -B -I (Join-Path $PSScriptRoot 'Run-PreparedWindows.py') --stage-runtime $compiler $runner
+    if ($LASTEXITCODE) { throw 'Could not stage the Windows runner dependencies. Run setup again.' }
     if (!$Direct) {
         $warmOptions = @('--disc', $discPath, '--runner', $runner, '--compiler', $compiler,
             '--cache', $runtime, '--serial', $identity.serial, '--version', $identity.version)
