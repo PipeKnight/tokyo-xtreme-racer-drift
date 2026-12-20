@@ -185,9 +185,12 @@ def warm(args):
             output = log.read_text(encoding="utf-8", errors="replace")
             # A Windows display driver can fault before boot and hang on exit.
             # Discard that attempt entirely. Persist the preference only after the retry succeeds.
-            driver_fault = (os.name == "nt" and not requested
-                            and "[crash] at: nvwgf2umx.dll" in output
-                            and "on Direct3D 12" in output)
+            # The NVIDIA driver can fault before the first adapter log line.
+            # Respect both an explicit API and a previously saved recovery.
+            automatic = os.name == "nt" and not env.get("PS2_GPU_BACKEND")
+            early_failure = "[crash] game: not started yet" in output and "[gpu]" not in output
+            driver_fault = (automatic and "[crash] at: nvwgf2umx.dll" in output
+                            and ("on Direct3D 12" in output or early_failure))
             finished = ("[crash]" not in output
                         and f"stopped after {limit} frames" in output
                         and ("setup did not finish compiling" in output
@@ -201,7 +204,7 @@ def warm(args):
             command[command.index("--memcard") + 1] = str(retry / "temporary.ps2")
             shutil.copyfile(log, cache / "easy-setup-first-pass.log")
             prefix = "progress 0.90 " if args.progress else ""
-            if os.name == "nt" and not requested and "on Direct3D 12" in output:
+            if driver_fault or (automatic and "on Direct3D 12" in output):
                 env["PS2_GPU_BACKEND"] = "vulkan"
             if driver_fault:
                 work = retry
