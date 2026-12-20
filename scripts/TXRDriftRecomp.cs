@@ -234,7 +234,9 @@ internal static class TXRDriftRecomp
     private static string InstallSupport(string data)
     {
         Assembly assembly = typeof(TXRDriftRecomp).Assembly;
-        string location = Path.Combine(data, "support", Version + "-" + assembly.ManifestModule.ModuleVersionId.ToString("N"));
+        // Resolve short Windows names before comparing the root with full resource paths.
+        string location = Path.GetFullPath(Path.Combine(data, "support",
+            Version + "-" + assembly.ManifestModule.ModuleVersionId.ToString("N")));
         // A second launch can arrive while Windows is replacing a damaged file.
         using (var gate = new System.Threading.Mutex(false,
             @"Local\RecompSupport-" + assembly.ManifestModule.ModuleVersionId.ToString("N")))
