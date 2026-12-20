@@ -9,7 +9,9 @@ param(
     [ValidateRange(1, 16)][int]$Jobs = 8,
     [ValidateRange(0, 100000)][int]$FrameLimit = 0,
     [ValidateSet('Standard','SDL')][string]$Presentation,
-    [ValidateSet('1', '2', '3', '4', 'auto', 'low-spec', 'low-spec-single')][string]$RenderScale,
+    [ValidateSet('1', '2', '3', '4', '6', '8', 'auto', 'low-spec', 'low-spec-single')][string]$RenderScale,
+    [ValidateSet('off','2','4')][string]$RoadFilter,
+    [ValidateSet('guest','base','blend')][string]$MipFilter,
     [ValidateSet('Auto','On','Off')][string]$VSync = 'Auto',
     [ValidateSet('classic', 'racing-triggers', 'wheel')][string]$ControllerLayout,
     [ValidatePattern('^[0-9]{3,4}x[0-9]{3,4}$')][string]$WindowSize,
@@ -46,7 +48,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $local = Join-Path $root 'local'
 $setup = if ($SetupDirectory) { [IO.Path]::GetFullPath($SetupDirectory) } else { Join-Path $local 'setup' }
 $backendRevision = '157e1781de61c1b338986a8f6350024838c048f1'
-$runnerRevision = 'txrd-18'
+$runnerRevision = 'txrd-19'
 $backend = Join-Path $setup "ps2-native-recomp-$backendRevision"
 $toolchain = if ($ToolsDirectory) { (Resolve-Path -LiteralPath $ToolsDirectory).Path } else { Join-Path $setup 'portable' }
 $archive = if ($BackendArchive) { (Resolve-Path -LiteralPath $BackendArchive).Path } else {
@@ -199,7 +201,7 @@ try {
     $env:MSYSTEM = 'MINGW64'
     $env:PS2_JOBS = [string]$Jobs
     & (Get-TxrCommandPath $environment) -Quiet -Keep 'MSYSTEM', 'PS2_JOBS', 'PS2_GS', 'PS2_GPU_BACKEND', 'PS2_EE_LIVE_BG', 'PS2_LANGUAGE',
-        'PS2_SCALE', 'PS2_INTERP_RANGE', 'PS2_TILE_THREAD', 'PS2_GPU_SUBMIT_THREAD', 'PS2_GPU_LOW_POWER', 'PS2_PAD_PROFILE',
+        'PS2_SCALE', 'PS2_ROAD_AF', 'PS2_MIP_FILTER', 'PS2_PREWARM_ULTRA', 'PS2_INTERP_RANGE', 'PS2_TILE_THREAD', 'PS2_GPU_SUBMIT_THREAD', 'PS2_GPU_LOW_POWER', 'PS2_PAD_PROFILE',
         'PS2_WHEEL_FFB', 'PS2_WHEEL_FFB_INVERT', 'PS2_VU_LIVE_PRIORITY', 'PS2_VU_LIVE_JOBS',
         'PS2_GS_NATIVE32', 'PS2_GS_NATIVE_TRIANGLES', 'PS2_GS_DECODE_SPRITE', 'PS2_GS_TILE_BOUNDS'
     $env:GIT_CEILING_DIRECTORIES = $setup
@@ -257,7 +259,8 @@ try {
         'ps2-native-recomp-z-zzz-vector-and-fields.patch',
         'ps2-native-recomp-z-zzzz-gamepad-buttons.patch',
         'ps2-native-recomp-z-zzzzzz-achievements.patch',
-        'ps2-native-recomp-z-zzzzzzz-mipmap-warmup.patch')
+        'ps2-native-recomp-z-zzzzzzz-mipmap-warmup.patch',
+        'ps2-native-recomp-z-zzzzzzzzzzz-axis.patch')
 
     # Later patches edit lines added by earlier ones. Check the stack in reverse
     # on private copies, leaving the installed sources intact even on failure.
@@ -498,6 +501,8 @@ try {
         $env:PS2_EE_LIVE_JOBS = '1'
         if (!$WindowSize -and !$Fullscreen -and !$Headless) { $WindowSize = '640x480' }
     }
+    if ($RoadFilter) { $env:PS2_ROAD_AF = if ($RoadFilter -eq 'off') { '0' } else { $RoadFilter } }
+    if ($MipFilter) { $env:PS2_MIP_FILTER = $MipFilter }
     if ($RenderScale) {
         $env:PS2_AUTO_SCALE = if ($RenderScale -eq 'auto') { '1' } else { '0' }
         $env:PS2_SCALE = if ($RenderScale -eq 'auto') { '2' } else { $RenderScale }
@@ -508,7 +513,7 @@ try {
         Write-Host "Requested VSync $VSync. Check the runner log for the active presentation mode."
     }
     if ($ControllerLayout) { $env:PS2_PAD_PROFILE = $ControllerLayout }
-    if (!$Headless -and $RenderScale -in @('3', '4')) {
+    if (!$Headless -and $RenderScale -in @('3', '4', '6', '8')) {
         if ($null -eq $env:PS2_TILE_THREAD) { $env:PS2_TILE_THREAD = '1' }
         if ($null -eq $env:PS2_GPU_SUBMIT_THREAD) { $env:PS2_GPU_SUBMIT_THREAD = '1' }
     }

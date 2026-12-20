@@ -16,7 +16,7 @@ from pathlib import Path
 
 
 BACKEND_REVISION = "157e1781de61c1b338986a8f6350024838c048f1"
-RUNNER_REVISION = "txrd-18"
+RUNNER_REVISION = "txrd-19"
 PREPARE_FIRST = "Run --prepare with this disc before using --direct."
 INSPECTOR = Path(__file__).with_name("Inspect-Disc.py")
 
@@ -64,15 +64,15 @@ def report_video(log_path, requested):
     """Emit only known fields to launchers that collect console output."""
     # Do not forward arbitrary log lines, arguments, file paths or environment values.
     fields = {}
-    if requested in ("1", "2", "3", "4", "auto", "low-spec", "low-spec-single"):
+    if requested in ("1", "2", "3", "4", "6", "8", "auto", "low-spec", "low-spec-single"):
         fields["requested-scale"] = requested
     patterns = (
         ("window", rb"\[video\] requested [0-9]+x[0-9]+, SDL ([0-9]{1,5}x[0-9]{1,5}), .*"),
         ("viewport", rb"\[video\] surface [0-9]+x[0-9]+, viewport ([0-9.]{3,10}x[0-9.]{3,10}) at [0-9.,-]+, aspect (4:3|16:9|wide-camera)"),
-        ("render", rb"\[video\] render ([1-4]x) ([0-9]{1,5}x[0-9]{1,5})"),
+        ("render", rb"\[video\] render ([1-468]x) ([0-9]{1,5}x[0-9]{1,5})"),
         ("api", rb"\[gpu\] graphics API: (Vulkan|Direct3D 12|D3D12|DX12|Metal|OpenGL)(?: .*)?"),
         ("auto-start", rb"\[video\] Auto scale starts at (2x)"),
-        ("observed-switch", rb"\[gpu\] resolution scale switched to ([1-4]x)"),
+        ("observed-switch", rb"\[gpu\] resolution scale switched to ([1-468]x)"),
         ("queue-error", rb"\[queue\] Startup (failed)\. Free some memory and restart the game\."),
         ("audio-dry", rb"\[audio\] the device got .*? the queue ran dry ([0-9]{1,9}) times? .*"),
     )
@@ -149,7 +149,7 @@ def report_video(log_path, requested):
                         fields[key] = value.decode("ascii")
             continue
         rate = re.fullmatch(
-            rb"\[video\] cadence (50|60)Hz ([1-4]x) ([1-9][0-9]{0,4}x[1-9][0-9]{0,4}) ([0-9]{1,3}\.[0-9])", line)
+            rb"\[video\] cadence (50|60)Hz ([1-468]x) ([1-9][0-9]{0,4}x[1-9][0-9]{0,4}) ([0-9]{1,3}\.[0-9])", line)
         if rate:
             hz, scale, size, observed = (item.decode("ascii") for item in rate.groups())
             if scale not in cadence or cadence[scale][:2] != (hz, size):
@@ -192,7 +192,7 @@ def launch(args, disc, backend, identity, slot):
     temp = args.SetupDirectory / "temp"
     temp.mkdir(parents=True, exist_ok=True)
     cache = player / "cache" / BACKEND_REVISION / slot
-    allowed = {"PS2_GS", "PS2_GPU_BACKEND", "PS2_EE_LIVE_BG", "PS2_LANGUAGE", "PS2_SCALE",
+    allowed = {"PS2_GS", "PS2_GPU_BACKEND", "PS2_EE_LIVE_BG", "PS2_LANGUAGE", "PS2_SCALE", "PS2_ROAD_AF", "PS2_MIP_FILTER",
                "PS2_INTERP_RANGE", "PS2_TILE_THREAD", "PS2_GPU_SUBMIT_THREAD", "PS2_GPU_LOW_POWER",
                "PS2_PAD_PROFILE", "PS2_WHEEL_FFB", "PS2_WHEEL_FFB_INVERT", "PS2_VU_LIVE_PRIORITY",
                "PS2_VU_LIVE_JOBS", "PS2_GS_NATIVE32", "PS2_GS_NATIVE_TRIANGLES",
@@ -229,9 +229,13 @@ def launch(args, disc, backend, identity, slot):
         env["PS2_PAD_PROFILE"] = args.ControllerLayout
     if not args.Headless and presentation == "sdl" and getattr(args, "VSync", "auto") != "auto":
         env["SDL_RENDER_VSYNC"] = "1" if args.VSync == "on" else "0"
-    if not args.Headless and args.RenderScale in ("3", "4"):
+    if not args.Headless and args.RenderScale in ("3", "4", "6", "8"):
         env.setdefault("PS2_TILE_THREAD", "1")
         env.setdefault("PS2_GPU_SUBMIT_THREAD", "1")
+    if getattr(args, "RoadFilter", None):
+        env["PS2_ROAD_AF"] = "0" if args.RoadFilter == "off" else args.RoadFilter
+    if getattr(args, "MipFilter", None):
+        env["PS2_MIP_FILTER"] = args.MipFilter
     if args.WindowSize:
         env["PS2_WINDOW_SIZE"] = args.WindowSize
 
@@ -283,7 +287,9 @@ def main():
     parser.add_argument("-WindowSize")
     parser.set_defaults(DiscLanguage="english")
     parser.add_argument("-Presentation", type=str.lower, choices=("standard", "sdl"))
-    parser.add_argument("-RenderScale", choices=("1", "2", "3", "4", "auto", "low-spec", "low-spec-single"))
+    parser.add_argument("-RoadFilter", choices=("off", "2", "4"))
+    parser.add_argument("-MipFilter", choices=("guest", "base", "blend"))
+    parser.add_argument("-RenderScale", choices=("1", "2", "3", "4", "6", "8", "auto", "low-spec", "low-spec-single"))
     parser.add_argument("-ControllerLayout", choices=("classic", "racing-triggers", "wheel"))
     parser.add_argument("-FrameLimit", type=int, default=0)
     args = parser.parse_args()
