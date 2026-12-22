@@ -48,7 +48,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $local = Join-Path $root 'local'
 $setup = if ($SetupDirectory) { [IO.Path]::GetFullPath($SetupDirectory) } else { Join-Path $local 'setup' }
 $backendRevision = '157e1781de61c1b338986a8f6350024838c048f1'
-$runnerRevision = 'txrd-19'
+$runnerRevision = 'txrd-20'
 $backend = Join-Path $setup "ps2-native-recomp-$backendRevision"
 $toolchain = if ($ToolsDirectory) { (Resolve-Path -LiteralPath $ToolsDirectory).Path } else { Join-Path $setup 'portable' }
 $archive = if ($BackendArchive) { (Resolve-Path -LiteralPath $BackendArchive).Path } else {
@@ -263,7 +263,13 @@ try {
         'ps2-native-recomp-z-zzzzzzzzzzz-axis.patch',
         'ps2-native-recomp-z-zzzzzzzzzzzzzz-fifo-copy.patch',
         'ps2-native-recomp-z-zzzzzzzzzzzzzzz-stereo-bus.patch',
-        'ps2-native-recomp-z-zzzzzzzzzzzzzzzz-vu0-returns.patch')
+        'ps2-native-recomp-z-zzzzzzzzzzzzzzzz-vu0-returns.patch',
+        'ps2-native-recomp-z-zzzzzzzzzzzzzzzzzz-scale-cache.patch',
+        'ps2-native-recomp-z-zzzzzzzzzzzzzzzzzzz-audio-drain.patch',
+        'ps2-native-recomp-z-zzzzzzzzzzzzzzzzzzzz-present-times.patch',
+        'ps2-native-recomp-z-zzzzzzzzzzzzzzzzzzzzz-sdl-timing.patch',
+        'ps2-native-recomp-z-zzzzzzzzzzzzzzzzzzzzzz-sdl-submit.patch',
+        'ps2-native-recomp-z-zzzzzzzzzzzzzzzzzzzzzzz-hud-samples.patch')
 
     # Later patches edit lines added by earlier ones. Check the stack in reverse
     # on private copies, leaving the installed sources intact even on failure.
