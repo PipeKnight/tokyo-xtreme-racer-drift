@@ -1,8 +1,14 @@
 # Tokyo Xtreme Racer Drift
 
-**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.14/TXRDriftRecomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.14/TXRDriftRecomp-v0.1.14-Windows-x64.zip) · [v0.1.14 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v0.1.14)
+**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.15/TXRDriftRecomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.15/TXRDriftRecomp-v0.1.15-Windows-x64.zip) · [v0.1.15 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v0.1.15)
 
 Prepare a native runner from your own PlayStation 2 disc with [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/157e1781de61c1b338986a8f6350024838c048f1). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
+
+## Changes in v0.1.15
+
+[Release files](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v0.1.15)
+
+At 2× and higher, small indexed HUD sprites that shrink their source textures can keep fine strokes inside each pixel. This does not replace the original fonts. Native-scale GPU readback now shares a submission with preceding draws when possible. The desktop runtime also gains stereo voice diagnostics. Manual resolution changes can reuse shader pipelines at 1× through 4×.
 
 ## Changes in v0.1.14
 
