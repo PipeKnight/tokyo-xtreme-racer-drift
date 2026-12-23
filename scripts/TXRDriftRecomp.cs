@@ -23,7 +23,7 @@ internal static class TXRDriftRecomp
         "Tokyo Xtreme Racer Drift Recomp\n\n" +
         "TXRDriftRecomp-Windows-x64.exe [--disc PATH] [--data-dir PATH] [--setup-dir PATH]\n" +
         "              [--prepare | --inspect-disc | --direct]\n" +
-        "              [--fullscreen | --windowed] [--widescreen] [--wide-camera]\n" +
+        "              [--fullscreen | --windowed] [--original-aspect | --widescreen | --wide-camera]\n" +
         "              [--presentation standard|sdl]\n" +
         "              [--road-filter off|2|4] [--mip-filter guest|base|blend] [--window-size WIDTHxHEIGHT] [--render-scale 1..4|6|8|auto|low-spec|low-spec-single]\n" +
         "              [--controller-layout classic|racing-triggers|wheel]\n" +
@@ -61,7 +61,7 @@ internal static class TXRDriftRecomp
         string mode = "Play";
         string tools = null;
         bool direct = false;
-        bool fullscreen = false;
+        string display = null, picture = null;
         var options = new List<string>();
         for (int i = 0; i < args.Length; i++)
         {
@@ -83,10 +83,11 @@ internal static class TXRDriftRecomp
                 case "--prepare": mode = "Prepare"; break;
                 case "--inspect-disc": mode = "Inspect"; break;
                 case "--direct": direct = true; break;
-                case "--fullscreen": fullscreen = true; break;
-                case "--windowed": fullscreen = false; break;
-                case "--wide-camera": options.Add("-WideCamera"); break;
-                case "--widescreen": options.Add("-Widescreen"); break;
+                case "--fullscreen":
+                case "--windowed": display = args[i]; break;
+                case "--wide-camera":
+                case "--original-aspect":
+                case "--widescreen": picture = args[i]; break;
                 case "--no-save": options.Add("-NoSave"); break;
                 case "--headless": options.Add("-Headless"); break;
                 case "--frame-limit": AddOption(options, "-FrameLimit", Value(args, ref i)); break;
@@ -134,21 +135,28 @@ internal static class TXRDriftRecomp
         data = Path.GetFullPath(String.IsNullOrEmpty(data)
             ? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "TXRDriftRecompData") : data);
         setup = Path.GetFullPath(String.IsNullOrEmpty(setup) ? Path.Combine(data, "cache", "setup") : setup);
+        bool portable = !direct && mode == "Play" && !options.Contains("-Headless") &&
+            Environment.GetEnvironmentVariable("RECOMPLAUNCHER") != "1";
+        var screen = new DiscDisplay(data, portable || (disc == null && !direct && mode == "Play"),
+                                     display, picture, options.Contains("-WindowSize"));
         string lastDisc = Path.Combine(data, "disc.txt");
         if (disc == null && !direct && mode == "Play")
         {
-            using (var picker = new OpenFileDialog())
-            {
-                picker.Title = "Select your Tokyo Xtreme Racer Drift PS2 disc";
-                picker.Filter = "PS2 DVD images (*.iso)|*.iso";
-                if (File.Exists(lastDisc)) picker.FileName = File.ReadAllText(lastDisc).Trim();
-                if (picker.ShowDialog() != DialogResult.OK) return 0;
-                disc = picker.FileName;
-            }
+            string previous = File.Exists(lastDisc) ? File.ReadAllText(lastDisc).Trim() : "";
+            disc = screen.SelectDisc(previous, "Tokyo Xtreme Racer Drift", "PS2 DVD images (*.iso)|*.iso");
+            if (disc == null) return 0;
         }
         if (disc == null || !File.Exists(disc) || !String.Equals(Path.GetExtension(disc), ".iso", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Choose a readable retail PS2 DVD ISO.");
         if (direct && mode != "Play") throw new ArgumentException("--direct is a play option.");
+        bool fullscreen = screen.Mode == "--fullscreen";
+        if (screen.Picture == "--wide-camera") options.Add("-WideCamera");
+        if (screen.Picture == "--widescreen") options.Add("-Widescreen");
+        if (portable && !fullscreen && (options.Contains("-WideCamera") || options.Contains("-Widescreen")) &&
+            !options.Contains("-WindowSize") && !options.Contains("low-spec") && !options.Contains("low-spec-single") &&
+            String.IsNullOrEmpty(Environment.GetEnvironmentVariable("PS2_WINDOW_SIZE")))
+            AddOption(options, "-WindowSize", "1280x720");
+
 
         if (tools != null) AddOption(options, "-ToolsDirectory", tools);
         string support;
@@ -337,5 +345,95 @@ internal static class TXRDriftRecomp
         }
         result.Append('\\', slashes * 2);
         return result.Append('"').ToString();
+    }
+}
+
+// Standalone display preferences. Managed and diagnostic launches keep their own defaults.
+internal sealed class DiscDisplay
+{
+    internal string Mode, Picture;
+    readonly string file;
+    readonly bool fixedMode, fixedPicture;
+    ComboBox modes, pictures;
+    static readonly string[] Modes = { "--fullscreen", "--windowed" };
+    static readonly string[] Pictures = { "--wide-camera", "--widescreen", "--original-aspect" };
+
+    internal DiscDisplay(string data, bool standalone, string mode, string picture, bool sized)
+    {
+        file = Path.Combine(data, "display.txt");
+        Mode = mode;
+        Picture = picture;
+        if (!standalone) return;
+        fixedMode = mode != null || sized;
+        fixedPicture = picture != null;
+        string[] saved = File.Exists(file) ? File.ReadAllLines(file) : new string[0];
+        if (Mode == null)
+            Mode = sized ? Modes[1] : saved.Length == 2 && Array.IndexOf(Modes, saved[0]) >= 0 ? saved[0] : Modes[0];
+        if (!fixedPicture)
+            Picture = saved.Length == 2 && Array.IndexOf(Pictures, saved[1]) >= 0 ? saved[1] : Pictures[0];
+    }
+
+    internal void Attach(FlowLayoutPanel panel)
+    {
+        modes = new ComboBox { Width = 340, DropDownStyle = ComboBoxStyle.DropDownList, Enabled = !fixedMode };
+        modes.Items.AddRange(new[] { "Display: Fullscreen", "Display: Windowed" });
+        modes.SelectedIndex = Array.IndexOf(Modes, Mode);
+        pictures = new ComboBox { Width = 340, DropDownStyle = ComboBoxStyle.DropDownList, Enabled = !fixedPicture };
+        pictures.Items.AddRange(new[] { "Picture: Fit race camera to screen (up to 32:9)",
+                                        "Picture: Request 16:9", "Picture: Original 4:3" });
+        pictures.SelectedIndex = Array.IndexOf(Pictures, Picture);
+        panel.Controls.Add(modes);
+        panel.Controls.Add(pictures);
+    }
+
+    internal void Accept()
+    {
+        if (!fixedMode) Mode = Modes[modes.SelectedIndex];
+        if (!fixedPicture) Picture = Pictures[pictures.SelectedIndex];
+        if (fixedMode || fixedPicture) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(file));
+        File.WriteAllLines(file, new[] { Mode, Picture });
+    }
+
+    internal string SelectDisc(string previous, string title, string filter)
+    {
+        Application.EnableVisualStyles();
+        using (var form = new Form { Text = title, StartPosition = FormStartPosition.CenterScreen,
+            FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, AutoScaleMode = AutoScaleMode.Font })
+        {
+            var panel = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false,
+                Padding = new Padding(14), AutoSize = true, Dock = DockStyle.Fill };
+            form.Controls.Add(panel);
+            panel.Controls.Add(new Label { Text = "PS2 disc image", AutoSize = true });
+            var path = new TextBox { Text = previous, Width = 340 };
+            panel.Controls.Add(path);
+            var browse = new Button { Text = "Browse...", Width = 110, Height = 30 };
+            browse.Click += delegate {
+                using (var picker = new OpenFileDialog { Title = title, Filter = filter, RestoreDirectory = true })
+                {
+                    if (File.Exists(path.Text)) picker.FileName = path.Text;
+                    if (picker.ShowDialog(form) == DialogResult.OK) path.Text = picker.FileName;
+                }
+            };
+            panel.Controls.Add(browse);
+            Attach(panel);
+            var play = new Button { Text = "Play", Width = 340, Height = 36 };
+            play.Click += delegate {
+                string value = path.Text.Trim().Trim('"');
+                string ext = Path.GetExtension(value).ToLowerInvariant();
+                if (File.Exists(value) && (ext == ".iso" || (ext == ".chd" && filter.Contains("*.chd"))))
+                {
+                    path.Text = value;
+                    form.DialogResult = DialogResult.OK;
+                }
+                else MessageBox.Show(form, "Choose an existing disc image.", title);
+            };
+            panel.Controls.Add(play);
+            form.AcceptButton = play;
+            if (form.ShowDialog() != DialogResult.OK) return null;
+            Accept();
+            return path.Text;
+        }
     }
 }

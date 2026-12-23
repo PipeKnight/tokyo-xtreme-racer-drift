@@ -8,7 +8,7 @@ Prepare a native runner from your own PlayStation 2 disc with [ps2-native-recomp
 
 [Release files](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v0.1.16)
 
-The runtime now handles common linear transfers and repeated row fills more efficiently. New optional audio diagnostics distinguish inactive voices from voices running at zero register volume. These changes do not guarantee higher frame rates.
+The runtime now handles common linear transfers and repeated row fills more efficiently. New optional audio diagnostics distinguish inactive voices from voices running at zero register volume. These changes do not guarantee higher frame rates. The standalone Windows disc picker now remembers fullscreen or windowed mode and the race camera, 16:9 request or original 4:3 setting. A standalone play launch with --disc uses these preferences, initially fullscreen with a wide race camera. Explicit display flags override the defaults. Managed and direct launches keep their own settings.
 
 ## Changes in v0.1.15
 
