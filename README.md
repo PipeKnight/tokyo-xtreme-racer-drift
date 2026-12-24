@@ -4,6 +4,12 @@
 
 Prepare a native runner from your own PlayStation 2 disc with [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/157e1781de61c1b338986a8f6350024838c048f1). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
 
+## Changes in v0.1.17
+
+[Release files](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v0.1.17)
+
+Windows now checks the installed build tools before use. If direct launch detects damage, run setup again to restore the affected tools from verified archives. The portable Linux SDK now checks installed files and compiler wrappers. Run `--prepare` once after updating to refresh an older SDK. Your disc and saves stay in place.
+
 ## Changes in v0.1.16
 
 [Release files](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v0.1.16)

@@ -1,5 +1,6 @@
 [CmdletBinding()]
 param(
+    [string]$LauncherAssembly,
     [Parameter(Mandatory)][string]$Disc,
     [ValidateSet('Inspect', 'Prepare', 'Play')][string]$Mode = 'Play',
     [string]$DataDirectory,
@@ -162,31 +163,11 @@ try {
         if ($PSVersionTable.PSVersion.Major -le 5) { return [Management.Automation.WildcardPattern]::Escape($Path) }
         return $Path
     }
+    $helperPath = Join-Path $PSScriptRoot 'VerifiedTools.ps1'
+    if ($PSVersionTable.PSVersion.Major -le 5) { $helperPath = [Management.Automation.WildcardPattern]::Escape($helperPath) }
+    . $helperPath
     $environment = Join-Path $toolchain 'env.ps1'
-    $probes = Join-Path $toolchain '.txr-tools-ready'
-    if (!(Test-Path -LiteralPath $environment -PathType Leaf) -or
-        (!$ToolsDirectory -and !$Direct -and !(Test-Path -LiteralPath $probes -PathType Leaf))) {
-        if ($ToolsDirectory) { throw 'Expected an existing portable toolchain with env.ps1.' }
-        if ($Direct) { throw 'Run Prepare before launching this disc.' }
-        # Load the pinned installer in a child scope so failed probes throw before the build.
-        & {
-            . (Get-TxrCommandPath (Join-Path $backend 'scripts/portable.ps1')) -Dir $toolchain
-            function Show-Version([string]$Label, [string]$Exe, [string[]]$Arguments) {
-                $lines = @(& (Get-TxrCommandPath $Exe) @Arguments)
-                if ($LASTEXITCODE -ne 0 -or !$lines.Count) { throw "$Label failed to start." }
-                Write-Host "  $Label $($lines[0])"
-            }
-            try { Main }
-            catch {
-                # Main rechecks the verified archives and clears its own partial extraction.
-                if ($_.Exception.Message -notlike 'tar.exe could not unpack *') { throw }
-                Write-Warning 'Windows tar failed. Retrying portable setup with .NET ZIP extraction.'
-                $NoTar = $true
-                Main
-            }
-        }
-        [IO.File]::WriteAllText($probes, $backendRevision)
-    }
+    Initialize-VerifiedTools $toolchain (Join-Path $backend 'scripts/portable.ps1') $LauncherAssembly -ReadOnly:($Direct -or [bool]$ToolsDirectory)
     $python = Join-Path $toolchain 'python/python.exe'
     $identityJson = & (Get-TxrCommandPath $python) -B -I (Join-Path $PSScriptRoot 'Inspect-Disc.py') $backend $discPath
     if ($LASTEXITCODE) { throw 'Disc inspection failed.' }

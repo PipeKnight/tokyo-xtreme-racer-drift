@@ -17,7 +17,7 @@ using System.Windows.Forms;
 
 internal static class TXRDriftRecomp
 {
-    internal const string Version = "0.1.16";
+    internal const string Version = "0.1.17";
     private const string Backend = "ps2-native-recomp-157e1781de61c1b338986a8f6350024838c048f1.zip";
     private const string Help =
         "Tokyo Xtreme Racer Drift Recomp\n\n" +
@@ -162,6 +162,7 @@ internal static class TXRDriftRecomp
         string support;
         if (direct)
         {
+            ToolIntegrity.Verify(tools ?? Path.Combine(setup, "portable"));
             string python = Path.Combine(tools ?? Path.Combine(setup, "portable"), "python", "python.exe");
             if (!File.Exists(python)) throw new IOException("Run --prepare with this disc before using --direct.");
             support = InstallSupport(data);
@@ -177,6 +178,7 @@ internal static class TXRDriftRecomp
         support = InstallSupport(data);
         var command = new List<string> {
             "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File", Path.Combine(support, "scripts", "Run-Windows.ps1"),
+            "-LauncherAssembly", typeof(TXRDriftRecomp).Assembly.Location,
             "-Disc", Path.GetFullPath(disc), "-Mode", mode, "-DataDirectory", data, "-SetupDirectory", setup,
             "-BackendArchive", Path.Combine(support, "sources", Backend)
         };
@@ -287,7 +289,7 @@ internal static class TXRDriftRecomp
         if (MatchesSupportFile(file, contents)) return;
 
         Directory.CreateDirectory(Path.GetDirectoryName(file));
-        string temporary = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        string temporary = Path.Combine(Path.GetDirectoryName(file), Guid.NewGuid().ToString("N") + ".tmp");
         try
         {
             File.WriteAllBytes(temporary, contents);
