@@ -143,7 +143,7 @@ internal static class TXRDriftRecomp
         if (disc == null && !direct && mode == "Play")
         {
             string previous = File.Exists(lastDisc) ? File.ReadAllText(lastDisc).Trim() : "";
-            disc = screen.SelectDisc(previous, "Tokyo Xtreme Racer Drift", "PS2 DVD images (*.iso)|*.iso");
+            disc = screen.SelectDisc(previous, "Tokyo Xtreme Racer Drift", "PS2 DVD images (*.iso)|*.iso", portable && args.Length == 0);
             if (disc == null) return 0;
         }
         if (disc == null || !File.Exists(disc) || !String.Equals(Path.GetExtension(disc), ".iso", StringComparison.OrdinalIgnoreCase))
@@ -395,8 +395,32 @@ internal sealed class DiscDisplay
         File.WriteAllLines(file, new[] { Mode, Picture });
     }
 
-    internal string SelectDisc(string previous, string title, string filter)
+    string QuickFile { get { return Path.Combine(Path.GetDirectoryName(file), "quick-play.txt"); } }
+
+    // Only skip the form. Keep the same disc checks, runner selection and update path.
+    internal bool CanResume(string previous, bool shift, bool allowChd)
     {
+        if (shift || String.IsNullOrEmpty(previous) || !File.Exists(QuickFile)) return false;
+        if (!previous.EndsWith(".iso", StringComparison.OrdinalIgnoreCase) &&
+            !(allowChd && previous.EndsWith(".chd", StringComparison.OrdinalIgnoreCase))) return false;
+        try {
+            return String.Equals(File.ReadAllText(QuickFile), previous, StringComparison.OrdinalIgnoreCase)
+                && File.Exists(previous);
+        }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
+    internal void RememberChoice(string path, bool enabled)
+    {
+        if (enabled || File.Exists(QuickFile))
+            File.WriteAllText(QuickFile, enabled ? Path.GetFullPath(path) : "");
+    }
+
+    internal string SelectDisc(string previous, string title, string filter, bool quickAllowed)
+    {
+        bool resume = quickAllowed && CanResume(previous, false, filter.Contains("*.chd"));
+        if (resume && (Control.ModifierKeys & Keys.Shift) == 0) return previous;
         Application.EnableVisualStyles();
         using (var form = new Form { Text = title, StartPosition = FormStartPosition.CenterScreen,
             FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
@@ -418,6 +442,9 @@ internal sealed class DiscDisplay
             };
             panel.Controls.Add(browse);
             Attach(panel);
+            var quick = new CheckBox { Text = "Skip this screen next time (hold Shift for settings)",
+                                       AutoSize = true, Checked = resume };
+            if (quickAllowed) panel.Controls.Add(quick);
             var play = new Button { Text = "Play", Width = 340, Height = 36 };
             play.Click += delegate {
                 string value = path.Text.Trim().Trim('"');
@@ -433,6 +460,7 @@ internal sealed class DiscDisplay
             form.AcceptButton = play;
             if (form.ShowDialog() != DialogResult.OK) return null;
             Accept();
+            if (quickAllowed) RememberChoice(path.Text, quick.Checked);
             return path.Text;
         }
     }
