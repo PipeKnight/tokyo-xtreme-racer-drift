@@ -58,3 +58,4 @@ ps2-native-recomp-z-zzzzzzzzzzzzzzzzzzzzzzzzz-bus-state.patch
 ps2-native-recomp-z-zzzzzzzzzzzzzzzzzzzzzzzzzzz-reduce-aa.patch
 ps2-native-recomp-z-zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-audio-pace.patch
 ps2-native-recomp-zz-card-snapshot.patch
+ps2-native-recomp-zz-vu0-sums.patch
