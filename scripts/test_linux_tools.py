@@ -58,6 +58,20 @@ install_linux_sdk; use; state; use; state
         self.assertEqual([line for line in said if "/" not in line], ["accepted"] * 2 + ["refused"] + ["accepted"] * 2)
         self.assertEqual(sum(str(self.root) in line for line in said), 4)  # Python did read the start-up file
 
+    def test_names_without_binutils(self):
+        said = self.bash("""
+linux_sdk_valid() { :; }
+export TXR_LINUX_TOOLS=portable; prepare=0
+mkdir "$setup/linux-tools-$(sha256sum < "$support/linux-sdk.explicit" | cut -c1-16)"
+( select_linux_tools )
+folder=$(echo "$setup"/linux-tools-*/bin-*)
+rm "$folder"/{ar,ranlib,nm,strip,objcopy,objdump,readelf}  # as earlier versions made it
+( select_linux_tools )
+for name in ar ranlib nm strip objcopy objdump readelf; do readlink "$folder/$name"; done
+""")
+        names = "ar ranlib nm strip objcopy objdump readelf".split()
+        self.assertEqual(said[-7:], ["../sdk/bin/x86_64-conda-linux-gnu-" + name for name in names])
+
 
 if __name__ == "__main__":
     unittest.main()

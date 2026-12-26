@@ -76,8 +76,11 @@ if [[ -z "$data" ]]; then
 fi
 if [[ -z "$disc" && $mode == play && $direct == 0 ]]; then
     if [[ -r "$data/disc.txt" ]]; then disc=$(<"$data/disc.txt"); fi
+    title='Select your Tokyo Xtreme Racer Drift PS2 disc'
     if [[ ! -r "$disc" ]] && command -v zenity >/dev/null; then
-        disc=$(zenity --file-selection --title='Select your Tokyo Xtreme Racer Drift PS2 disc' --file-filter='PS2 DVD ISO | *.[Ii][Ss][Oo]') || exit 0
+        disc=$(zenity --file-selection --title="$title" --file-filter='PS2 DVD ISO | *.[Ii][Ss][Oo]') || exit 0
+    elif [[ ! -r "$disc" ]] && command -v kdialog >/dev/null; then
+        disc=$(kdialog --title "$title" --getopenfilename "$HOME" '*.iso *.ISO') || exit 0
     fi
 fi
 [[ -f "$disc" && -r "$disc" && "${disc,,}" == *.iso ]] || fail 2 'Choose a readable retail PS2 DVD ISO.'
