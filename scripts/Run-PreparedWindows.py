@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 
-BACKEND_REVISION = "1bbbac7704c323224b448596c9b28cab6265eafa"
+BACKEND_REVISION = "6753caa7e348e86d3a47f1337602522bc476d17e"
 RUNNER_REVISION = "txrd-23"
 PREPARE_FIRST = "Run --prepare with this disc before using --direct."
 INSPECTOR = Path(__file__).with_name("Inspect-Disc.py")
@@ -303,7 +303,7 @@ def main():
     if not 0 <= args.FrameLimit <= 100000:
         parser.error("Frame limit must be between 0 and 100000.")
 
-    backend = args.SetupDirectory / f"ps2-native-recomp-{BACKEND_REVISION}-6a84da356e07"
+    backend = args.SetupDirectory / f"ps2-native-recomp-{BACKEND_REVISION}-5da02e230a29"
     disc = args.Disc.resolve()
     if not backend.is_dir():
         parser.exit(3, PREPARE_FIRST + "\n")
