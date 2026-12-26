@@ -37,6 +37,8 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(PROFILE["start"]["program"], PROFILE["prepare"]["program"])
         self.assertIn("--prepare", PROFILE["prepare"]["args"])
         self.assertIn("--direct", PROFILE["start"]["args"])
+        # Play opens the game without our disc picker. RecompLauncher counts this as Straight to Game.
+        self.assertEqual(PROFILE["start"]["opens"], "game")
         self.assertNotIn("--direct", PROFILE["prepare"]["args"])
         for step in ("start", "prepare"):
             for name in ("{data}", "{data}/cache/setup", "{input:game}"):
