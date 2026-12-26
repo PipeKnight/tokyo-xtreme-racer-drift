@@ -71,9 +71,16 @@ class ReleaseTests(unittest.TestCase):
                         DIRECT["launch"](args, root / "disc.iso", root, {}, slot)
                     run.assert_not_called()
 
-    def test_patches_in_package(self):
-        patches = {p.name for p in (ROOT / "patches").glob("*.patch")}
-        self.assertEqual(patches, set(re.findall(r"'(ps2-native-recomp-[^']+\.patch)'", SETUP)))
+    def test_ps2nr_sdk_in_package(self):
+        sdk = runpy.run_path(str(SCRIPT / "ps2nr_sdk.py"))
+        digest = sdk["SHA256"]
+        self.assertRegex(digest, r"^[0-9a-f]{64}$")
+        self.assertEqual(DIRECT["BACKEND_REVISION"], sdk["REV"])
+        self.assertIn(digest.upper(), SETUP)
+        self.assertIn(digest[:12], (SCRIPT / "Run-PreparedWindows.py").read_text())
+        self.assertIn(digest.upper(), (SCRIPT / "New-WindowsRelease.ps1").read_text())
+        self.assertIn(digest, (SCRIPT / "AppRun").read_text())
+        self.assertNotIn("apply --no-index", SETUP)
         self.assertNotIn("Bypass", (SCRIPT / "TXRDriftRecomp.cs").read_text(encoding="utf-8"))
 
 

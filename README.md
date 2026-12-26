@@ -1,8 +1,18 @@
 # Tokyo Xtreme Racer Drift
 
+## ps2nr SDK build
+
+Keep a local checkout of `PipeKnight/ps2nr` beside this repository or set
+`PIPEKNIGHT_PS2_SOURCE` to its path. Git and Python 3.10+ are required to export the SDK.
+Run `python scripts/ps2nr_sdk.py local/backend.zip` to create and check the archive for this game.
+The helper pins `e5728d994ca47bf59c842d82a982723facb08b56` and verifies SHA-256. The SDK includes the game profile;
+skip the historical patch series. Original PS2 runtime by exoteric33 and contributors,
+adapted for this game by PipeKnight. Earlier release and gameplay notes refer to their
+respective builds.
+
 **[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.18/TXRDriftRecomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.18/TXRDriftRecomp-v0.1.18-Windows-x64.zip) · [v0.1.18 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v0.1.18)
 
-Prepare a native runner from your own PlayStation 2 disc with [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/157e1781de61c1b338986a8f6350024838c048f1). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
+Prepare a native runner from your own PlayStation 2 disc with [PipeKnight/ps2nr](https://github.com/PipeKnight/ps2nr). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
 
 ## Changes in v0.1.18
 
@@ -159,17 +169,16 @@ The audio player can slow down sooner when a frame blocks sound production. It s
 
 The primary download is TXRDriftRecomp-Windows-x64.exe. The Easy Setup ZIP contains that same executable and recomplauncher.json. Both need an extracted PS2 DVD ISO and network access to download build tools on first use. Neither contains a game, compiled game code or a memory card.
 
-To build from source, run these commands from the repository root in PowerShell on Windows x64. The packaging script verifies the upstream archive against the project's pinned digest.
+To build from source, run these commands from the repository root in PowerShell on Windows x64. The packaging script verifies the ps2nr SDK against the project's pinned digest.
 
 ~~~powershell
-$rev = '157e1781de61c1b338986a8f6350024838c048f1'
-$archive = Join-Path (New-Item -ItemType Directory -Force -Path .\local).FullName "ps2-native-recomp-$rev.zip"
-Invoke-WebRequest -Uri "https://codeload.github.com/exoteric33/ps2-native-recomp/zip/$rev" -OutFile $archive
+$archive = Join-Path $PWD "local/backend.zip"
+py -3 scripts/ps2nr_sdk.py $archive
 .\scripts\New-WindowsRelease.ps1 -BackendArchive $archive
 python -B .\scripts\Check-Package.py .\build\windows-release-x64
 ~~~
 
-Python on PATH is only needed for the package check. To try the packaged launcher, start the EXE and select the ISO, or supply the paths explicitly.
+To try the packaged launcher, start the EXE and select the ISO, or supply the paths explicitly.
 
 ~~~powershell
 $exe = '.\build\windows-release-x64\TXRDriftRecomp-Windows-x64.exe'

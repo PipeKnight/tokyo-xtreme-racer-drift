@@ -18,7 +18,7 @@ using System.Windows.Forms;
 internal static class TXRDriftRecomp
 {
     internal const string Version = "0.1.18";
-    private const string Backend = "ps2-native-recomp-157e1781de61c1b338986a8f6350024838c048f1.zip";
+    private const string Backend = "ps2-native-recomp-e5728d994ca47bf59c842d82a982723facb08b56.zip";
     private const string Help =
         "Tokyo Xtreme Racer Drift Recomp\n\n" +
         "TXRDriftRecomp-Windows-x64.exe [--disc PATH] [--data-dir PATH] [--setup-dir PATH]\n" +

@@ -14,3 +14,7 @@ __pycache__/
 *.ppm
 *.inputs
 *.log
+
+# ps2nr source checkout and SDK exports
+/.ps2nr/
+/ps2nr-sdk.zip

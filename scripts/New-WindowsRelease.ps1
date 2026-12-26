@@ -6,12 +6,18 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$backend = 'ps2-native-recomp-157e1781de61c1b338986a8f6350024838c048f1.zip'
-$archiveHash = '4548F2B3354BB7CD10A42E93B1769AC4D21F69A1F22037F41A8B12A3C146DC4E'
-if (!$BackendArchive) { $BackendArchive = Join-Path $root "local/setup/$backend" }
+$backend = 'ps2-native-recomp-e5728d994ca47bf59c842d82a982723facb08b56.zip'
+$archiveHash = '78F5188AACE2CAC390B6D7B5E5B01A4F4DBA32AF4C1D01B9C160CAFBB17F754A'
+if (!$BackendArchive) {
+    $BackendArchive = Join-Path $root "local/setup/$backend"
+    if (!(Test-Path -LiteralPath $BackendArchive -PathType Leaf)) {
+        & py -3 (Join-Path $PSScriptRoot 'ps2nr_sdk.py') $BackendArchive
+        if ($LASTEXITCODE) { throw 'ps2nr SDK export failed.' }
+    }
+}
 $archive = (Resolve-Path -LiteralPath $BackendArchive).Path
 if ((Get-FileHash -LiteralPath $archive).Hash -ne $archiveHash) {
-    throw 'The packaged upstream archive does not match the pinned snapshot.'
+    throw 'The packaged ps2nr SDK does not match the pinned snapshot.'
 }
 $compiler = Join-Path $env:SystemRoot 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 $output = [IO.Directory]::CreateDirectory([IO.Path]::GetFullPath($Destination)).FullName
@@ -30,12 +36,7 @@ $resources = [ordered]@{
     'support/LICENSE' = (Join-Path $root 'LICENSE')
     "support/sources/$backend" = $archive
 }
-foreach ($patch in Get-ChildItem -LiteralPath (Join-Path $root 'patches') -File) {
-    if ($patch.Name -notin @('LICENSE', 'vu1-migration.diff') -and $patch.Name -notmatch '^ps2-native-recomp-[a-zA-Z0-9.-]+\.patch$') {
-        throw "Unexpected patch resource $($patch.Name)"
-    }
-    $resources["support/patches/$($patch.Name)"] = $patch.FullName
-}
+$resources['support/patches/LICENSE'] = Join-Path $root 'patches/LICENSE'
 $options = @('/nologo', '/optimize+', '/target:exe', '/platform:x64', '/reference:System.Windows.Forms.dll', "/out:`"$candidate`"", "/win32icon:`"$(Join-Path $root 'store-art/icon.ico')`"")
 foreach ($resource in $resources.GetEnumerator()) {
     $options += "/resource:`"$($resource.Value)`",$($resource.Key),private"
