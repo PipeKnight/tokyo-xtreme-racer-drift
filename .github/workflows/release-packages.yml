@@ -70,7 +70,18 @@ jobs:
           exit $LASTEXITCODE
       - name: Update the patched sources of earlier releases
         shell: powershell
-        run: ./scripts/Test-WindowsUpdate.ps1 -BackendArchive build/ci/backend.zip
+        run: |
+          ./scripts/Test-WindowsUpdate.ps1 -BackendArchive build/ci/backend.zip
+          # The test has to see the fault it is for: this commit had changed a patch of v0.1.18.
+          $seen = ''
+          try {
+            ./scripts/Test-WindowsUpdate.ps1 -BackendArchive build/ci/backend.zip -Released v0.1.18 -Candidate 8d5810e74d7508b12d98febc87b4d71f24cfe479
+          } catch {
+            $seen = $_.Exception.Message
+          }
+          if ($seen -notlike 'Update from *Could not apply * to the pinned backend.') { throw "The faulty update was not refused as expected: $seen" }
+          Write-Host "The faulty update is refused: $seen"
+          exit 0
       - name: Upload Windows release files
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
