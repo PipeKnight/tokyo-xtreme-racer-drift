@@ -76,14 +76,13 @@ class SetupGoesOnTests(unittest.TestCase):
     @unittest.skipUnless(os.name == "posix", "AppRun is a Linux script")
     def test_failed_warm_up_does_not_stop_apprun(self):
         text = (ROOT / "scripts/AppRun").read_text(encoding="utf-8")
-        block = text[text.index("    warm_options=()"):text.index("    # The graphics driver compiles")]
+        block = text[text.index("ready_message="):text.index("    # The graphics driver compiles")] + 'fi\necho "$ready_message"'
         self.assertIn("Warm-Stage.py", block)
-        names = "mode=prepare selector=0 program=p support=s disc=d runner=r CXX=c cache=c serial=s disc_version=v"
-        for status in (0, 1):
-            script = f"set -euo pipefail; {names}; python3() {{ return {status}; }}\n{block}\necho finished"
+        names = "direct=0 mode=prepare selector=0 program=p support=s disc=d runner=r CXX=c cache=c serial=s disc_version=v"
+        for status, message in ((0, "Ready to play"), (1, "Setup complete. Cache preparation failed. First launch will compile during play.")):
+            script = f"set -euo pipefail; {names}; python3() {{ return {status}; }}\n{block}"
             result = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False)
-            self.assertEqual((result.returncode, result.stdout), (0, "finished\n"), result.stderr)
-            self.assertEqual("compiles it while you play" in result.stderr, status == 1)
+            self.assertEqual((result.returncode, result.stdout), (0, f"progress 1.0 {message}\n"), result.stderr)
 
 
 if __name__ == "__main__":
