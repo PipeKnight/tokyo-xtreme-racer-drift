@@ -345,6 +345,17 @@ Auto Scale starts at 2x and can switch to 1x during play. The renderer prepares 
 
 Source builds also honor `PS2_GPU_BACKEND` and the saved Vulkan preference during cache repair. An explicit choice takes priority for that run. If repair fails after a library goes missing, setup leaves the cache incomplete and retries on the next preparation. The original release files have not changed.
 
+### Release v0.1.19
+
+Published on 27 December 2026 from `186ce56`, built in [run 52002305700](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/actions/runs/52002305700).
+
+- [x] v0.1.19 on Linux in an empty folder, with only the programs that SteamOS has: the setup and two starts with `--direct`. The repair of an installation that refuses to start was tested with Tokyo Xtreme Racer Zero, which uses the same setup script.
+- [x] Pictures of the opening from the same installation, looked at.
+- [x] The update of the patched sources from the last five releases in Windows PowerShell, on GitHub, without a disc and without building the game.
+- [x] The finished EXE under Wine: its files, its disc check with the right disc and a wrong one, and no console window beside a stand-in for the game.
+- [ ] The whole setup and the game on a real Windows PC, a Steam Deck and a Mac.
+- [ ] Whether the pauses after a save are shorter in this game.
+
 ### Launcher Features in RecompLauncher
 
 RecompLauncher counts four features since December 2026. Results out of six in older notes use the previous scale.
@@ -355,7 +366,7 @@ On 26 December 2026 the Developer Hub showed 3 of 4 for this game with Easy Setu
 - [x] Add `"opens": "game"` to `start` in `recomplauncher.json` and cover it with a unit test.
 - [x] Close the empty console window that stayed beside the game when RecompLauncher started the Windows EXE. It can still flash at the start. Messages and the exit code reach the launcher as before.
 - [ ] Repeat the start in RecompLauncher on Windows and with the macOS package.
-- [ ] Confirm 4 of 4 on the Hub card. RecompLauncher reads the profile inside the release, so this needs the next version.
+- [ ] Confirm 4 of 4 on the Hub card. RecompLauncher reads the profile inside the release; v0.1.19 is the first with the entry.
 
 ### Checks still open
 
