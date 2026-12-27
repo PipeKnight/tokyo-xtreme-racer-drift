@@ -305,7 +305,7 @@ Run the following command after preparing the disc. Use the same setup and tool 
 .\scripts\Test-Route.ps1 -Disc $disc -MeasurePacing -WithSetup -RecordGameAudio -RenderScale 1 -VSync Off -WindowSize 1280x720
 ~~~
 
-This plays the scripted route at the original speed limit in a new local QA profile. Omit `-WithSetup` for an empty translation cache. The test writes per-frame timings and a standard error log, including the actual GPU, stalls above 100 ms and the audio summary. `-RecordGameAudio` optionally writes the game's own stereo output, including silence, to a local WAV file. No microphone or system audio is recorded. Keep the recording private. A missing audio summary fails this check. Inspect reported stalls and listen for interruptions.
+This plays the scripted route at the original speed limit in a new local QA profile. Omit `-WithSetup` for an empty translation cache. The test writes per-frame timings and a standard error log, including the actual GPU and the audio summary. With a GPU submission worker (normally at 3x and 4x), use the frame log to find stalls. The script keeps the worker active and logs individual SDL operations taking at least 250 ms. Without a worker it records detailed stalls above 100 ms. `-RecordGameAudio` optionally writes the game's own stereo output, including silence, to a local WAV file. No microphone or system audio is recorded. Keep the recording private. A missing audio summary fails this check. Inspect reported stalls and listen for interruptions.
 
 Timing runs skip screenshots, visual checks and the second boot. Repeat the normal capture route separately for those checks. The uncapped virtual wheel test cannot measure normal frame pacing.
 

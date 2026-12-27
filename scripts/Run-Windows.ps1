@@ -337,7 +337,12 @@ try {
         if ($MeasurePacing) {
             # Apply only to play, after setup has finished. Keep the limiter and audio device active.
             $info.EnvironmentVariables['PS2_FRAME_LOG'] = (Join-Path $logs "runner-$started.frames.csv")
-            $info.EnvironmentVariables['PS2_HITCH_LOG'] = '100'
+            # Full hitch tracing forces synchronous GPU submission.
+            if ($info.EnvironmentVariables['PS2_GPU_SUBMIT_THREAD'] -in @('1', '2')) {
+                $info.EnvironmentVariables['PS2_SDL_TIMING'] = '1'
+            } else {
+                $info.EnvironmentVariables['PS2_HITCH_LOG'] = '100'
+            }
             $info.EnvironmentVariables['PS2_NO_BEEP'] = '1'
             $info.EnvironmentVariables['PS2_WHEEL_FFB'] = 'off'
             if ($RecordGameAudio) {
