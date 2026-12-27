@@ -49,7 +49,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $local = Join-Path $root 'local'
 $setup = if ($SetupDirectory) { [IO.Path]::GetFullPath($SetupDirectory) } else { Join-Path $local 'setup' }
 $backendRevision = '157e1781de61c1b338986a8f6350024838c048f1'
-$runnerRevision = 'txrd-26'
+$runnerRevision = 'txrd-27'
 $toolchain = if ($ToolsDirectory) { (Resolve-Path -LiteralPath $ToolsDirectory).Path } else { Join-Path $setup 'portable' }
 $archive = if ($BackendArchive) { (Resolve-Path -LiteralPath $BackendArchive).Path } else {
     Join-Path $setup "ps2-native-recomp-$backendRevision.zip"
@@ -146,7 +146,7 @@ try {
 
     $env:MSYSTEM = 'MINGW64'
     $env:PS2_JOBS = [string]$Jobs
-    & (Get-TxrCommandPath $environment) -Quiet -Keep 'MSYSTEM', 'PS2_JOBS', 'PS2_GS', 'PS2_GPU_BACKEND', 'PS2_EE_LIVE_BG', 'PS2_LANGUAGE',
+    & (Get-TxrCommandPath $environment) -Quiet -Keep 'MSYSTEM', 'PS2_START_HINT', 'PS2_JOBS', 'PS2_GS', 'PS2_GPU_BACKEND', 'PS2_EE_LIVE_BG', 'PS2_LANGUAGE',
         'PS2_SCALE', 'PS2_ROAD_AF', 'PS2_MIP_FILTER', 'PS2_PREWARM_ULTRA', 'PS2_INTERP_RANGE', 'PS2_TILE_THREAD', 'PS2_GPU_SUBMIT_THREAD', 'PS2_GPU_LOW_POWER', 'PS2_PAD_PROFILE',
         'PS2_WHEEL_FFB', 'PS2_WHEEL_FFB_INVERT', 'PS2_VU_LIVE_PRIORITY', 'PS2_VU_LIVE_JOBS',
         'PS2_GS_NATIVE32', 'PS2_GS_NATIVE_TRIANGLES', 'PS2_GS_DECODE_SPRITE', 'PS2_GS_TILE_BOUNDS'
@@ -297,6 +297,8 @@ try {
     if ($ControllerLayout) { $env:PS2_PAD_PROFILE = $ControllerLayout }
     # button layouts of controllers that SDL does not know
     if (!$env:PS2_PAD_LIST) { $env:PS2_PAD_LIST = Join-Path $root 'third_party/gamecontrollerdb/gamecontrollerdb.txt' }
+    # this game does not pause by itself when its controller is lost, so it sees no empty port and need not set the controller up again
+    if (!$env:PS2_PAD_EMPTY) { $env:PS2_PAD_EMPTY = '0' }
     if (!$Headless -and $RenderScale -in @('3', '4', '6', '8')) {
         if ($null -eq $env:PS2_TILE_THREAD) { $env:PS2_TILE_THREAD = '1' }
         if ($null -eq $env:PS2_GPU_SUBMIT_THREAD) { $env:PS2_GPU_SUBMIT_THREAD = '1' }

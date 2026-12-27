@@ -17,7 +17,7 @@ from pathlib import Path
 
 
 BACKEND_REVISION = "157e1781de61c1b338986a8f6350024838c048f1"
-RUNNER_REVISION = "txrd-26"
+RUNNER_REVISION = "txrd-27"
 BACKEND_ARCHIVE = "4548f2b3354bb7cd10a42e93b1769ac4d21f69a1f22037f41a8b12a3c146dc4e"  # SHA-256 of the pinned sources
 PATCHES = Path(__file__).resolve().parents[1] / "patches"
 PREPARE_FIRST = "Run --prepare with this disc before using --direct."
@@ -240,6 +240,8 @@ def launch(args, disc, backend, identity, slot):
         env["PS2_PAD_PROFILE"] = args.ControllerLayout
     # button layouts of controllers that SDL does not know
     env.setdefault("PS2_PAD_LIST", str(Path(__file__).resolve().parents[1] / "third_party/gamecontrollerdb/gamecontrollerdb.txt"))
+    # this game does not pause by itself when its controller is lost, so it sees no empty port and need not set the controller up again
+    env.setdefault("PS2_PAD_EMPTY", "0")
     if not args.Headless and presentation == "sdl" and getattr(args, "VSync", "auto") != "auto":
         env["SDL_RENDER_VSYNC"] = "1" if args.VSync == "on" else "0"
     if not args.Headless and args.RenderScale in ("3", "4", "6", "8"):

@@ -5,7 +5,7 @@ install=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 support="$install/support"
 version=$(<"$support/version.txt")
 revision=157e1781de61c1b338986a8f6350024838c048f1
-runner_revision=txrd-26
+runner_revision=txrd-27
 
 fail() { local code=$1; shift; printf '%s\n' "$*" >&2; exit "$code"; }
 progress() { printf 'progress %s %s\n' "$1" "$2"; }
@@ -196,6 +196,8 @@ fi
 if [[ -n "$controller" ]]; then export PS2_PAD_PROFILE="$controller"; fi
 # button layouts of controllers that SDL does not know
 export PS2_PAD_LIST="${PS2_PAD_LIST:-$support/third_party/gamecontrollerdb/gamecontrollerdb.txt}"
+# this game does not pause by itself when its controller is lost, so it sees no empty port and need not set the controller up again
+export PS2_PAD_EMPTY="${PS2_PAD_EMPTY:-0}"
 args=(--disc "$disc" --game-dir "$data" --no-record)
 if [[ "$video" == PAL ]]; then args+=(--pal); else args+=(--ntsc); fi
 if (( ! headless )); then args+=(--window); fi
