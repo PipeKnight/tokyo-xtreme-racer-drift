@@ -49,6 +49,16 @@ class BackendNameTests(unittest.TestCase):
                   for file in ("AppRun", "Run-PreparedWindows.py", "Run-Windows.ps1", "Package-Linux.sh")}
         self.assertEqual(len(pinned), 1)
 
+    def test_one_runner_revision_in_all_launchers(self):
+        found = {}
+        for path in sorted(SCRIPTS.iterdir()):
+            if path.is_file() and not path.name.startswith("test_"):
+                text = path.read_text(encoding="utf-8-sig", errors="replace")
+                for value in re.findall(r"""(?im)^[ \t]*(?:[a-z ]+ )?\$?runner_?revision[ \t]*=[ \t]*["']?([a-z0-9]+-[0-9]+)\b""", text):
+                    found.setdefault(value, []).append(path.name)
+        self.assertEqual(len(found), 1, found)  # a number that was raised in only some of them hides a finished setup
+        self.assertLessEqual({"AppRun", "Run-PreparedWindows.py", "Run-Windows.ps1"}, set(*found.values()))
+
 
 if __name__ == "__main__":
     unittest.main()
