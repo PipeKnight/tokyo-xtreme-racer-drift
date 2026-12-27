@@ -152,7 +152,6 @@ if (( ! direct )); then
         ready_message='progress 1.0 Setup complete. Cache preparation failed. First launch will compile during play.'
     # The graphics driver compiles the shaders now and not behind a black window. Its result never stops the setup.
     card_options=()
-    if (( selector )); then card_options+=(--program "$program"); fi
     if [[ $mode == prepare ]]; then card_options+=(--progress); fi
     python3 -B -I "$support/Warm-Card.py" --disc "$disc" --runner "$runner" --compiler "$CXX" --cache "$cache" \
         --revision "$runner_revision" --video "$video" "${card_options[@]}" || true
