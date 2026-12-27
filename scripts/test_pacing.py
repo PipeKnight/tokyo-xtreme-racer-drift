@@ -41,3 +41,37 @@ $dir = [IO.Directory]::CreateDirectory((Join-Path $DataDirectory 'logs')).FullNa
                                      stderr=subprocess.STDOUT, timeout=30)
                 self.assertEqual(run.returncode, 0, run.stdout)
                 self.assertIn(b"Timing run only", run.stdout)
+
+    def test_measurement_preserves_gpu_submission(self):
+        shells = [path for name in ("pwsh", "powershell") if (path := shutil.which(name))]
+        if not shells:
+            self.skipTest("PowerShell unavailable")
+        source = Path(__file__).with_name("Run-Windows.ps1").read_text(encoding="utf-8-sig")
+        start = source.index("        if ($MeasurePacing) {", source.index("$info.UseShellExecute = $false"))
+        guard = source[start:source.index("        if ($VirtualWheelTest)", start)]
+        command = r"""
+$ErrorActionPreference = 'Stop'
+$logs = (Get-Location).Path
+$started = 'test'
+$MeasurePacing = $true
+$RecordGameAudio = $true
+foreach ($worker in @('0', '1', '2')) {
+    $info = New-Object System.Diagnostics.ProcessStartInfo
+    $info.EnvironmentVariables.Clear()
+    $info.EnvironmentVariables['PS2_GPU_SUBMIT_THREAD'] = $worker
+""" + guard + r"""
+    $vars = $info.EnvironmentVariables
+    if (!$vars['PS2_FRAME_LOG'] -or !$vars['PS2_AUDIO_HEARD']) { throw 'Missing captures' }
+    if ($worker -eq '0') {
+        if ($vars['PS2_HITCH_LOG'] -ne '100') { throw 'Synchronous timing lost' }
+    } elseif ($vars.ContainsKey('PS2_HITCH_LOG') -or $vars['PS2_SDL_TIMING'] -ne '1') {
+        throw "Timing disabled submit mode $worker"
+    }
+}
+exit 0
+"""
+        for shell in shells:
+            with self.subTest(shell=shell):
+                result = subprocess.run([shell, "-NoProfile", "-NonInteractive", "-Command", command],
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30)
+                self.assertEqual(result.returncode, 0, result.stdout)
