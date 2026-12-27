@@ -187,6 +187,8 @@ elif [[ -n "$scale" ]]; then
     export PS2_SCALE="$scale" PS2_AUTO_SCALE=0
 fi
 if [[ -n "$controller" ]]; then export PS2_PAD_PROFILE="$controller"; fi
+# button layouts of controllers that SDL does not know
+export PS2_PAD_LIST="${PS2_PAD_LIST:-$support/third_party/gamecontrollerdb/gamecontrollerdb.txt}"
 args=(--disc "$disc" --game-dir "$data" --no-record)
 if [[ "$video" == PAL ]]; then args+=(--pal); else args+=(--ntsc); fi
 if (( ! headless )); then args+=(--window); fi

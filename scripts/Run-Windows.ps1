@@ -289,6 +289,8 @@ try {
         Write-Host "Requested VSync $VSync. Check the runner log for the active presentation mode."
     }
     if ($ControllerLayout) { $env:PS2_PAD_PROFILE = $ControllerLayout }
+    # button layouts of controllers that SDL does not know
+    if (!$env:PS2_PAD_LIST) { $env:PS2_PAD_LIST = Join-Path $root 'third_party/gamecontrollerdb/gamecontrollerdb.txt' }
     if (!$Headless -and $RenderScale -in @('3', '4', '6', '8')) {
         if ($null -eq $env:PS2_TILE_THREAD) { $env:PS2_TILE_THREAD = '1' }
         if ($null -eq $env:PS2_GPU_SUBMIT_THREAD) { $env:PS2_GPU_SUBMIT_THREAD = '1' }

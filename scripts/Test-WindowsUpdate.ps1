@@ -63,7 +63,7 @@ try {
     $expected = & $python -B -c "import runpy, sys; print(runpy.run_path(sys.argv[1])['backend_name']())" (Join-Path $PSScriptRoot 'Run-PreparedWindows.py')
     Assert ([IO.Path]::GetFileName($clean) -ceq $expected) "setup and the start with --direct use the same folder, $expected"
     Assert ((Get-Contents $clean) -ceq (Get-Contents $updated)) 'an update gives the same sources as a clean setup'
-    Assert ([IO.File]::ReadAllText((Join-Path $clean 'runtime/include/ps2/vu_ops.hpp')).Contains('vadd_exact')) 'the last patch is in them'
+    Assert ([IO.File]::ReadAllText((Join-Path $clean 'host/window.cpp')).Contains('PS2_NO_SDL_PICTURE')) 'the last patch is in them'
     Assert ((Get-Contents $old) -ceq $before) 'the folder of the version before is untouched'
 
     [IO.File]::WriteAllText((Join-Path $updated 'built.txt'), 'by the first setup')

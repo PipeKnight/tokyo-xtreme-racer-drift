@@ -238,6 +238,8 @@ def launch(args, disc, backend, identity, slot):
         env["PS2_SCALE"] = "2" if args.RenderScale == "auto" else args.RenderScale
     if args.ControllerLayout:
         env["PS2_PAD_PROFILE"] = args.ControllerLayout
+    # button layouts of controllers that SDL does not know
+    env.setdefault("PS2_PAD_LIST", str(Path(__file__).resolve().parents[1] / "third_party/gamecontrollerdb/gamecontrollerdb.txt"))
     if not args.Headless and presentation == "sdl" and getattr(args, "VSync", "auto") != "auto":
         env["SDL_RENDER_VSYNC"] = "1" if args.VSync == "on" else "0"
     if not args.Headless and args.RenderScale in ("3", "4", "6", "8"):
