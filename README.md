@@ -4,6 +4,12 @@
 
 Prepare a native runner from your own PlayStation 2 disc with [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/157e1781de61c1b338986a8f6350024838c048f1). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
 
+## Changes in the next version
+
+Not released yet.
+
+Setup builds each version in a folder of its own and removes the ones of older versions when the new one is ready. Updates no longer pile up on the disk, and an update can no longer fail over the files of the version before. If the new build fails, the old files are still there. Your disc and saves are not in these folders.
+
 ## Changes in v0.1.19
 
 [Release files](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v0.1.19)
@@ -389,5 +395,7 @@ The Back + LB and Back + RB shortcuts still use the physical shoulders for L2 an
 ### Windows setup recovery
 
 Setup checks the pinned backend archive before unpacking it in a temporary directory. If Windows tar fails, setup retries with .NET. A previously interrupted backend missing required files is moved aside as `incomplete-*` in the same setup folder once the replacement is ready. This recovery leaves your game image and saves in place.
+
+The folder of the patched sources is named after the archive and all patches, `backend-` on Windows, `linux-backend-` and `mac-backend-` with twelve digits. Setup removes other folders with such a name once the new build is ready. Under a link it touches nothing.
 
 [RetroAchievements sign-in and race startup](docs/retroachievements.md)

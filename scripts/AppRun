@@ -5,7 +5,7 @@ install=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 support="$install/support"
 version=$(<"$support/version.txt")
 revision=157e1781de61c1b338986a8f6350024838c048f1
-runner_revision=txrd-24
+runner_revision=txrd-25
 
 fail() { local code=$1; shift; printf '%s\n' "$*" >&2; exit "$code"; }
 progress() { printf 'progress %s %s\n' "$1" "$2"; }
@@ -90,7 +90,16 @@ data=$(realpath -- "$data")
 setup=${setup:-"$data/cache/setup"}
 mkdir -p -- "$setup"
 setup=$(realpath -- "$setup")
-backend="$setup/linux-ps2-native-recomp-$revision-$runner_revision"
+# The patched sources lie in a folder named after the pinned archive and all patches: other patches get a folder of their own.
+# Run-PreparedWindows.py and Backend.ps1 form the name in the same way.
+backend_name() {
+    (
+        export LC_ALL=C
+        cd -- "$support/patches"
+        { echo 4548f2b3354bb7cd10a42e93b1769ac4d21f69a1f22037f41a8b12a3c146dc4e; sha256sum -- *.patch; } | sha256sum | cut -c1-12
+    )
+}
+backend="$setup/linux-backend-$(backend_name)"
 
 exec 9>"$setup/.txrd-linux.lock"
 flock 9
@@ -104,18 +113,20 @@ fi
 if [[ ! -x "$backend/scripts/port.sh" ]]; then
     [[ $direct == 0 ]] || fail 3 'Run --prepare with this disc before using --direct.'
     if [[ $mode == prepare ]]; then echo 'progress 0.05 Preparing the local tools'; fi
-    staging=$(mktemp -d -- "$setup/.txrd-stage.XXXXXXXX")
-    unzip -q "$support/backend.zip" -d "$staging"
-    # Apply the Windows patch sequence to a fresh tree before exposing it.
-    while IFS= read -r patch; do
-        GIT_CEILING_DIRECTORIES="$staging" git -C "$staging/ps2-native-recomp-$revision" \
-            apply --no-index --whitespace=nowarn "$support/patches/$patch" || {
-            printf 'Could not apply %s\n' "$patch" >&2
-            exit 3
-        }
-    done < "$support/BackendPatches.txt"
-    mv -T -- "$staging/ps2-native-recomp-$revision" "$backend"
-    rmdir -- "$staging"
+    (
+        export LC_ALL=C
+        staging=$(mktemp -d -- "$setup/.txrd-stage.XXXXXXXX")
+        trap '[[ -z $staging ]] || rm -rf -- "$staging"' EXIT
+        export GIT_CEILING_DIRECTORIES="$staging"
+        unzip -q "$support/backend.zip" -d "$staging"
+        cd -- "$staging/ps2-native-recomp-$revision"
+        # Apply all patches to a fresh tree before exposing it.
+        for patch in "$support"/patches/*.patch; do
+            git apply --no-index --whitespace=nowarn "$patch" || { printf 'Could not apply %s\n' "${patch##*/}" >&2; exit 3; }
+        done
+        cd -- "$setup"
+        mv -T -- "$staging/ps2-native-recomp-$revision" "$backend"
+    )
 fi
 identity=$(python3 -B -I "$support/Inspect-Disc.py" "$backend" "$disc")
 if [[ $mode == inspect ]]; then printf '%s\n' "$identity"; exit; fi
@@ -137,6 +148,12 @@ if (( ! direct )); then
     if [[ $mode == prepare ]]; then warm_options+=(--progress); fi
     python3 -B -I "$support/Warm-Stage.py" --disc "$disc" --runner "$runner" --compiler "$CXX" \
         --cache "$cache" --serial "$serial" --version "$disc_version" "${warm_options[@]}"
+    # This version is ready. Remove the sources and builds of other versions, only under our own names and never through a link.
+    for old in "$setup"/linux-ps2-native-recomp-* "$setup"/linux-backend-*; do
+        [[ -d $old && ! -L $old && $old != "$backend" ]] || continue
+        [[ ${old##*/} =~ ^(linux-ps2-native-recomp-[0-9a-f]{40}(-[a-z0-9-]+)?|linux-backend-[0-9a-f]{12})$ ]] || continue
+        rm -rf -- "$old" || echo 'Some files of an older version could not be removed.' >&2
+    done
 fi
 printf '%s\n' "$disc" >"$data/disc.txt"
 exec 9>&-

@@ -68,20 +68,9 @@ jobs:
         run: |
           python -B scripts/Check-Package.py build/ci/release
           exit $LASTEXITCODE
-      - name: Update the patched sources of earlier releases
+      - name: Test the folders of the patched sources in the PowerShell that players have
         shell: powershell
-        run: |
-          ./scripts/Test-WindowsUpdate.ps1 -BackendArchive build/ci/backend.zip
-          # The test has to see the fault it is for: this commit had changed a patch of v0.1.18.
-          $seen = ''
-          try {
-            ./scripts/Test-WindowsUpdate.ps1 -BackendArchive build/ci/backend.zip -Released v0.1.18 -Candidate 8d5810e74d7508b12d98febc87b4d71f24cfe479
-          } catch {
-            $seen = $_.Exception.Message
-          }
-          if ($seen -notlike 'Update from *Could not apply * to the pinned backend.') { throw "The faulty update was not refused as expected: $seen" }
-          Write-Host "The faulty update is refused: $seen"
-          exit 0
+        run: ./scripts/Test-WindowsUpdate.ps1 -BackendArchive build/ci/backend.zip
       - name: Upload Windows release files
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
@@ -136,6 +125,8 @@ jobs:
           chmod +x appimagetool
       - name: Test the brought build tools
         run: python3 -B -m unittest discover -s scripts -p 'test_linux_tools.py'
+      - name: Test the name of the folder of the patched sources
+        run: python3 -B -m unittest discover -s scripts -p 'test_backend_name.py'
 
       - name: Build and verify the AppImage and tarball
         shell: bash

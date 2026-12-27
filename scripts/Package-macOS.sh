@@ -19,7 +19,7 @@ rm -f "$res"/{.DirIcon,*.desktop,*.svg,*.png} "$res/support"/{LinuxCompiler.sh,L
 cp store-art/icon.icns "$res/AppIcon.icns"
 iconutil -c iconset -o "$stage/AppIcon.iconset" "$res/AppIcon.icns"  # fails if macOS cannot read the icon
 sed -i '' -e '/source .*LinuxPortableTools.sh/d' -e 's/^[ ]*select_linux_tools$/    :/' \
-    -e 's/linux-ps2-native-recomp/mac-ps2-native-recomp/g' -e 's/linux-runtime/mac-runtime/g' "$res/AppRun"
+    -e 's/linux-ps2-native-recomp/mac-ps2-native-recomp/g' -e 's/linux-backend/mac-backend/g' -e 's/linux-runtime/mac-runtime/g' "$res/AppRun"
 # Use the same inherited descriptor lock on macOS, where flock(1) is absent.
 cat > "$res/tools/flock" <<'PY'
 #!/usr/bin/env python3
@@ -68,7 +68,7 @@ rc=0
 cat "$stage/inspect.log"
 [[ $rc == 1 || $rc == 2 ]]
 grep -q 'not an ISO 9660 image' "$stage/inspect.log"
-backend=("$stage/test directory/cache/setup"/mac-ps2-native-recomp-*)
+backend=("$stage/test directory/cache/setup"/mac-backend-*)
 hdiutil detach -quiet "$stage/mount"
 trap - EXIT
 (

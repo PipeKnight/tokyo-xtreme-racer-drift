@@ -26,8 +26,8 @@ install -m 644 -- "$root/store-art/icon.png" "$app/txrd-recomp.png"
 ln -s -- txrd-recomp.png "$app/.DirIcon"
 install -m 644 -- "$root/LICENSE" "$app/support/LICENSE"
 install -m 644 -- "$backend" "$app/support/backend.zip"
-install -m 644 -- "$root/scripts/"{Inspect-Disc.py,Warm-Stage.py,LinuxPortableTools.sh,LinuxCompiler.sh,linux-sdk.explicit,BackendPatches.txt} "$app/support"
-install -m 644 -- "$root/patches/"*.patch "$root/patches/vu1-migration.diff" "$root/patches/LICENSE" "$app/support/patches"
+install -m 644 -- "$root/scripts/"{Inspect-Disc.py,Warm-Stage.py,LinuxPortableTools.sh,LinuxCompiler.sh,linux-sdk.explicit} "$app/support"
+install -m 644 -- "$root/patches/"*.patch "$root/patches/LICENSE" "$app/support/patches"
 printf '%s\n' "$version" > "$app/support/version.txt"
 cat > "$app/txrd-recomp.desktop" <<'DESKTOP'
 [Desktop Entry]
@@ -58,7 +58,7 @@ rc=0
 cat "$stage/disc.log"
 [[ $rc == 1 || $rc == 2 ]]
 grep -q 'not an ISO 9660 image' "$stage/disc.log"
-test -f "$stage"/test/cache/setup/linux-ps2-native-recomp-*/scripts/port.sh
+test -f "$stage"/test/cache/setup/linux-backend-*/scripts/port.sh
 (
     cd -- "$stage"
     sha256sum -- "$base.AppImage" "$base.tar.gz" > SHA256SUMS

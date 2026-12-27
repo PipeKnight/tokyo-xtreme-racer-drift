@@ -21,6 +21,7 @@ $stage = [IO.Directory]::CreateDirectory((Join-Path $output ('.txrd-build-' + [G
 $candidate = Join-Path $stage $exeName
 $response = Join-Path $stage 'compile.rsp'
 $resources = [ordered]@{
+    'support/scripts/Backend.ps1' = (Join-Path $PSScriptRoot 'Backend.ps1')
     'support/scripts/VerifiedTools.ps1' = (Join-Path $PSScriptRoot 'VerifiedTools.ps1')
     'support/scripts/Run-Windows.ps1' = (Join-Path $PSScriptRoot 'Run-Windows.ps1')
     'support/scripts/Inspect-Disc.py' = (Join-Path $PSScriptRoot 'Inspect-Disc.py')
@@ -31,7 +32,7 @@ $resources = [ordered]@{
     "support/sources/$backend" = $archive
 }
 foreach ($patch in Get-ChildItem -LiteralPath (Join-Path $root 'patches') -File) {
-    if ($patch.Name -notin @('LICENSE', 'vu1-migration.diff') -and $patch.Name -notmatch '^ps2-native-recomp-[a-zA-Z0-9.-]+\.patch$') {
+    if ($patch.Name -ne 'LICENSE' -and $patch.Name -notmatch '^ps2-native-recomp-[a-zA-Z0-9.-]+\.patch$') {
         throw "Unexpected patch resource $($patch.Name)"
     }
     $resources["support/patches/$($patch.Name)"] = $patch.FullName
