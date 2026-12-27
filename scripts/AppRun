@@ -147,7 +147,8 @@ if (( ! direct )); then
     warm_options=()
     if [[ $mode == prepare ]]; then warm_options+=(--progress); fi
     python3 -B -I "$support/Warm-Stage.py" --disc "$disc" --runner "$runner" --compiler "$CXX" \
-        --cache "$cache" --serial "$serial" --version "$disc_version" "${warm_options[@]}"
+        --cache "$cache" --serial "$serial" --version "$disc_version" "${warm_options[@]}" ||
+        echo 'The opening could not be prepared. The game compiles it while you play.' >&2
     # The graphics driver compiles the shaders now and not behind a black window. Its result never stops the setup.
     card_options=()
     if (( selector )); then card_options+=(--program "$program"); fi

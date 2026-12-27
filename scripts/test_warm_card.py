@@ -3,6 +3,7 @@ import contextlib
 import importlib.util
 import io
 import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -67,6 +68,22 @@ class WarmCardTests(unittest.TestCase):
     def test_every_launcher_has_the_step(self):
         for name in ("AppRun", "Run-Windows.ps1", "Package-Linux.sh", "New-WindowsRelease.ps1"):
             self.assertIn("Warm-Card.py", (ROOT / "scripts" / name).read_text(encoding="utf-8-sig"), name)
+
+
+class SetupGoesOnTests(unittest.TestCase):
+    """The opening caches only save time later: a warm-up that fails or runs out of time on a slow PC must not stop the setup."""
+
+    @unittest.skipUnless(os.name == "posix", "AppRun is a Linux script")
+    def test_failed_warm_up_does_not_stop_apprun(self):
+        text = (ROOT / "scripts/AppRun").read_text(encoding="utf-8")
+        block = text[text.index("    warm_options=()"):text.index("    # The graphics driver compiles")]
+        self.assertIn("Warm-Stage.py", block)
+        names = "mode=prepare selector=0 program=p support=s disc=d runner=r CXX=c cache=c serial=s disc_version=v"
+        for status in (0, 1):
+            script = f"set -euo pipefail; {names}; python3() {{ return {status}; }}\n{block}\necho finished"
+            result = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False)
+            self.assertEqual((result.returncode, result.stdout), (0, "finished\n"), result.stderr)
+            self.assertEqual("compiles it while you play" in result.stderr, status == 1)
 
 
 if __name__ == "__main__":
