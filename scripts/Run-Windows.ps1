@@ -231,6 +231,13 @@ try {
         if ($Mode -eq 'Prepare') { $warmOptions += '--progress' }
         & (Get-TxrCommandPath $python) -B -I (Join-Path $PSScriptRoot 'Warm-Stage.py') @warmOptions
         if ($LASTEXITCODE) { Write-Warning 'TXRD warm-up did not finish. Live compilation remains available.' }
+        # The graphics driver compiles the shaders now and not behind a black window. Its result never stops the setup.
+        $cardOptions = @('--disc', $discPath, '--runner', $runner, '--compiler', $compiler, '--cache', $runtime,
+            '--revision', $runnerRevision, '--video', $identity.video)
+        if ($program) { $cardOptions += '--program', $program }
+        if ($Mode -eq 'Prepare') { $cardOptions += '--progress' }
+        & (Get-TxrCommandPath $python) -B -I (Join-Path $PSScriptRoot 'Warm-Card.py') @cardOptions
+        $global:LASTEXITCODE = 0
         Remove-OldBackends $setup $backend
     }
     if ($Mode -eq 'Prepare') {

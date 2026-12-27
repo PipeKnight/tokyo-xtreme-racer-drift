@@ -14,6 +14,8 @@ A controller that comes back after an empty battery or a loose cable belongs to 
 
 On Linux without a window manager, full screen now fills the screen.
 
+Setup now also lets the graphics driver compile the game's shaders, so the first start no longer waits for them behind a black window. Setup takes a little longer for it.
+
 Setup builds each version in a folder of its own and removes the ones of older versions when the new one is ready. Updates no longer pile up on the disk, and an update can no longer fail over the files of the version before. If the new build fails, the old files are still there. Your disc and saves are not in these folders.
 
 ## Changes in v0.1.19

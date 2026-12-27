@@ -148,6 +148,12 @@ if (( ! direct )); then
     if [[ $mode == prepare ]]; then warm_options+=(--progress); fi
     python3 -B -I "$support/Warm-Stage.py" --disc "$disc" --runner "$runner" --compiler "$CXX" \
         --cache "$cache" --serial "$serial" --version "$disc_version" "${warm_options[@]}"
+    # The graphics driver compiles the shaders now and not behind a black window. Its result never stops the setup.
+    card_options=()
+    if (( selector )); then card_options+=(--program "$program"); fi
+    if [[ $mode == prepare ]]; then card_options+=(--progress); fi
+    python3 -B -I "$support/Warm-Card.py" --disc "$disc" --runner "$runner" --compiler "$CXX" --cache "$cache" \
+        --revision "$runner_revision" --video "$video" "${card_options[@]}" || true
     # This version is ready. Remove the sources and builds of other versions, only under our own names and never through a link.
     for old in "$setup"/linux-ps2-native-recomp-* "$setup"/linux-backend-*; do
         [[ -d $old && ! -L $old && $old != "$backend" ]] || continue
