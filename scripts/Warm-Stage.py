@@ -158,6 +158,8 @@ def warm(args):
             PS2_EE_LIVE_REPEATED_INTERPRET="1",
             # Raising the clang++ wrapper later leaves existing clang workers at low priority.
             PS2_VU_LIVE_PRIORITY="normal", PS2_VU_LIVE_JOBS="2",
+            # Warm-Card prepares the other scales separately for the graphics driver.
+            PS2_PREWARM_STANDARD="0",
             PS2_VU_LIVE_DRAIN="1",
             # Threaded headless runs call _Exit before the VU setup drain.
             PS2_LANGUAGE="1", PS2_THREADS="0", TEMP=directory, TMP=directory, TMPDIR=directory,
