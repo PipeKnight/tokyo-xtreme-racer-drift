@@ -58,6 +58,18 @@ class Identification(unittest.TestCase):
         with self.assertRaises(ValueError):
             disc.inspect(image)
 
+    def test_a_cut_image_is_refused_and_one_without_its_padding_is_not(self):
+        image = Image("SLUS-21236")
+        image.add("MOV/LAST.DAT", b"film" * 2048)
+        disc.inspect(image)
+        image.size -= 1
+        with self.assertRaisesRegex(ValueError, "incomplete.*MOV/LAST.DAT"):
+            disc.inspect(image)
+        image = Image("SLUS-21236")
+        image.add("DUMMY.BIN", bytes(8192))
+        image.size -= 8192
+        disc.inspect(image)
+
     def test_truncated_data(self):
         image = Image("PBPX-95506")
         image.size -= 1
