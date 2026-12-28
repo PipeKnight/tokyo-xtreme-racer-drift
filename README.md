@@ -10,9 +10,17 @@ skip the historical patch series. Original PS2 runtime by exoteric33 and contrib
 adapted for this game by PipeKnight. Earlier release and gameplay notes refer to their
 respective builds.
 
-**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v1.0.0/TXRDriftRecomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v1.0.0/TXRDriftRecomp-v1.0.0-Windows-x64.zip) · [v1.0.0 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v1.0.0)
+**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v1.0.1/TXRDriftRecomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v1.0.1/TXRDriftRecomp-v1.0.1-Windows-x64.zip) · [v1.0.1 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v1.0.1)
 
 Prepare a native runner from your own PlayStation 2 disc with [PipeKnight/ps2nr](https://github.com/PipeKnight/ps2nr). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
+
+## Changes in v1.0.1
+
+[Release files](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v1.0.1)
+
+On Apple Silicon, the new macOS ZIP puts the RecompLauncher profile next to the app. It tells the launcher which app to open for setup and play, so it can find the memory cards in the managed data folder. The DMG remains available for standalone installs. Existing save filenames and locations are unchanged.
+
+This build also updates how the recompiler handles VU0 arithmetic flags at the end of a block.
 
 ## Changes in v1.0.0
 
