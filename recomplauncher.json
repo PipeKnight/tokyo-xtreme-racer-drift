@@ -25,7 +25,8 @@
     "opens": "game",
     "program": [
       "TXRDriftRecomp-Windows-x64.exe",
-      "TXRDriftRecomp-Linux-x64.AppImage"
+      "TXRDriftRecomp-Linux-x64.AppImage",
+      "TXRDriftRecomp.app"
     ],
     "args": [
       "--disc",
@@ -40,7 +41,8 @@
   "prepare": {
     "program": [
       "TXRDriftRecomp-Windows-x64.exe",
-      "TXRDriftRecomp-Linux-x64.AppImage"
+      "TXRDriftRecomp-Linux-x64.AppImage",
+      "TXRDriftRecomp.app"
     ],
     "args": [
       "--prepare",
