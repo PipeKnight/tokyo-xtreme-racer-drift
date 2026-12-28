@@ -4,7 +4,9 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Tokyo Xtreme Racer Drift Recomp")]
@@ -17,7 +19,7 @@ using System.Windows.Forms;
 
 internal static class TXRDriftRecomp
 {
-    internal const string Version = "0.1.18";
+    internal const string Version = "1.0.0";
     private const string Backend = "ps2-native-recomp-ead305f033643cf9d3239cf90acc2fb676a5052e.zip";
     private const string Help =
         "Tokyo Xtreme Racer Drift Recomp\n\n" +
@@ -32,6 +34,12 @@ internal static class TXRDriftRecomp
         "Choose a retail PlayStation 2 ISO. The launcher builds the runner locally.\n" +
         "Developers can point --tools-dir PATH to an existing portable compiler suite.\n" +
         "Use --version to print the launcher version.";
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetConsoleProcessList(uint[] list, uint size);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool FreeConsole();
 
     [STAThread]
     private static int Main(string[] args)
@@ -132,6 +140,11 @@ internal static class TXRDriftRecomp
             }
         }
 
+        // A launcher starts the finished game: no empty console window of our own beside it. One that somebody else
+        // uses, such as a terminal, stays. (Taken from our Wangan Midnight launcher.)
+        bool quiet = direct && GetConsoleProcessList(new uint[2], 2) < 2;
+        if (quiet) FreeConsole();
+
         data = Path.GetFullPath(String.IsNullOrEmpty(data)
             ? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "TXRDriftRecompData") : data);
         setup = Path.GetFullPath(String.IsNullOrEmpty(setup) ? Path.Combine(data, "cache", "setup") : setup);
@@ -172,7 +185,7 @@ internal static class TXRDriftRecomp
             };
             prepared.AddRange(options);
             if (fullscreen) prepared.Add("-Fullscreen");
-            return RunProcess(python, prepared, data);
+            return RunProcess(python, prepared, data, quiet);
         }
 
         support = InstallSupport(data);
@@ -189,12 +202,13 @@ internal static class TXRDriftRecomp
         return RunProcess(powershell, command, data) == 0 ? 0 : 3;
     }
 
-    private static int RunProcess(string program, List<string> command, string data)
+    private static int RunProcess(string program, List<string> command, string data, bool quiet = false)
     {
         var start = new ProcessStartInfo(program) {
             UseShellExecute = false,
             Arguments = String.Join(" ", command.ConvertAll(Quote)),
-            WorkingDirectory = data
+            WorkingDirectory = data,
+            CreateNoWindow = quiet, RedirectStandardOutput = quiet, RedirectStandardError = quiet
         };
         // Windows PowerShell 5.1 expands wildcard ranges even with -File. For
         // bracketed paths, pass all values as data and escape the script path once.
@@ -223,6 +237,15 @@ internal static class TXRDriftRecomp
         start.EnvironmentVariables.Remove("PSModulePath");
         using (var process = Process.Start(start))
         {
+            if (quiet)
+            {
+                // Without a console the messages have to be passed on to whoever started this program.
+                var said = new[] {
+                    process.StandardOutput.BaseStream.CopyToAsync(Console.OpenStandardOutput()),
+                    process.StandardError.BaseStream.CopyToAsync(Console.OpenStandardError())
+                };
+                try { Task.WaitAll(said); } catch (AggregateException) { }
+            }
             process.WaitForExit();
             return process.ExitCode;
         }

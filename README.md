@@ -10,9 +10,51 @@ skip the historical patch series. Original PS2 runtime by exoteric33 and contrib
 adapted for this game by PipeKnight. Earlier release and gameplay notes refer to their
 respective builds.
 
-**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.18/TXRDriftRecomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v0.1.18/TXRDriftRecomp-v0.1.18-Windows-x64.zip) · [v0.1.18 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v0.1.18)
+**[Download the Windows x64 EXE](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v1.0.0/TXRDriftRecomp-Windows-x64.exe)** · [Easy Setup ZIP](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/download/v1.0.0/TXRDriftRecomp-v1.0.0-Windows-x64.zip) · [v1.0.0 release notes](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v1.0.0)
 
 Prepare a native runner from your own PlayStation 2 disc with [PipeKnight/ps2nr](https://github.com/PipeKnight/ps2nr). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
+
+## Changes in v1.0.0
+
+[Release files](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v1.0.0) · [release notes](docs/RELEASE-1.0.0.md)
+
+The keyboard is now made for driving. W and S are throttle and brake, A and D or the left and right arrow keys steer, and Space is the side brake. The brake is no longer on the mouse. If you have changed any keys, yours stay; otherwise the new ones replace the old ones at the next start.
+
+For five seconds at the start the game says **F1: menu and quit**.
+
+Controllers that the game does not know by their model now work. Many get their button layout from the community's list. One that is not on the list joins when you press a button on it. If its buttons are in the wrong places, swap them under **F1 → Change keys → Gamepad buttons**.
+
+A controller that comes back after an empty battery or a loose cable belongs to the same player as before. A message says whose controller is gone or back. The last line under Gamepad buttons, Controllers, lets the players swap.
+
+On Linux without a window manager, full screen now fills the screen.
+
+Setup now also lets the graphics driver compile the game's shaders, so the first start no longer waits for them behind a black window. Setup takes a little longer for it.
+
+On a PC without a graphics card that supports Direct3D 12 or Vulkan, Windows offers only a stand-in driver of its own, and the start could crash in it. The game now leaves that driver alone: the processor draws the picture, and a note on the screen names the cause. That is usually too slow to play, so a card with Direct3D 12 or Vulkan (Metal on a Mac) is still needed.
+
+On Linux and macOS, setup no longer fails when preparing the opening takes too long on a slow PC. The game then compiles that part while you play.
+
+Setup builds each version in its own folder. Once it is ready, setup removes older SDK folders marked for this game. It leaves unmarked folders from previous releases alone. Updates no longer pile up on the disk, and an update can no longer fail over the files of the version before. If the new build fails, the old files are still there. Your disc and saves are not in these folders.
+
+When the game is too slow, the log now says how busy the processor was and how long the game waited for the graphics card.
+
+Setup runs once more after this update. Your disc and saves stay in place.
+
+## Changes in v0.1.19
+
+[Release files](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v0.1.19)
+
+**Linux:** If RecompLauncher stopped with "Linux tools are missing, outdated or damaged" after a complete setup, this update repairs the installation by itself during its setup, and your memory card stays as it is.
+
+Setup on Linux now also works on systems without `ar` and the other binutils programs, such as SteamOS. When you open the game without RecompLauncher, the disc can also be chosen with KDE's file dialog.
+
+When RecompLauncher starts the game on Windows, no empty console window stays beside it any more. The console can still flash for a moment at the start. The launcher profile now also says that **Play** opens the game directly.
+
+After a save, the copy of the memory card is prepared over several frames instead of all at once. This is meant to shorten the pause that can follow a save.
+
+The Windows, Linux and macOS packages now carry the same icon as the Quiver page.
+
+Setup runs once more after this update. Your disc and saves stay in place.
 
 ## Changes in v0.1.18
 
@@ -282,7 +324,7 @@ Run the following command after preparing the disc. Use the same setup and tool 
 .\scripts\Test-Route.ps1 -Disc $disc -MeasurePacing -WithSetup -RecordGameAudio -RenderScale 1 -VSync Off -WindowSize 1280x720
 ~~~
 
-This plays the scripted route at the original speed limit in a new local QA profile. Omit `-WithSetup` for an empty translation cache. The test writes per-frame timings and a standard error log, including the actual GPU, stalls above 100 ms and the audio summary. `-RecordGameAudio` optionally writes the game's own stereo output, including silence, to a local WAV file. No microphone or system audio is recorded. Keep the recording private. A missing audio summary fails this check. Inspect reported stalls and listen for interruptions.
+This plays the scripted route at the original speed limit in a new local QA profile. Omit `-WithSetup` for an empty translation cache. The test writes per-frame timings and a standard error log, including the actual GPU and the audio summary. With a GPU submission worker (normally at 3x and 4x), use the frame log to find stalls. The script keeps the worker active and logs individual SDL operations taking at least 250 ms. Without a worker it records detailed stalls above 100 ms. `-RecordGameAudio` optionally writes the game's own stereo output, including silence, to a local WAV file. No microphone or system audio is recorded. Keep the recording private. A missing audio summary fails this check. Inspect reported stalls and listen for interruptions.
 
 Timing runs skip screenshots, visual checks and the second boot. Repeat the normal capture route separately for those checks. The uncapped virtual wheel test cannot measure normal frame pacing.
 
@@ -338,6 +380,29 @@ Auto Scale starts at 2x and can switch to 1x during play. The renderer prepares 
 
 Source builds also honor `PS2_GPU_BACKEND` and the saved Vulkan preference during cache repair. An explicit choice takes priority for that run. If repair fails after a library goes missing, setup leaves the cache incomplete and retries on the next preparation. The original release files have not changed.
 
+### Release v0.1.19
+
+Published on 27 December 2026 from `186ce56`, built in [run 52002305700](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/actions/runs/52002305700).
+
+- [x] v0.1.19 on Linux in an empty folder, with only the programs that SteamOS has: the setup and two starts with `--direct`. The repair of an installation that refuses to start was tested with Tokyo Xtreme Racer Zero, which uses the same setup script.
+- [x] Pictures of the opening from the same installation, looked at.
+- [x] The update of the patched sources from the last five releases in Windows PowerShell, on GitHub, without a disc and without building the game.
+- [x] The finished EXE under Wine: its files, its disc check with the right disc and a wrong one, and no console window beside a stand-in for the game.
+- [ ] The whole setup and the game on a real Windows PC, a Steam Deck and a Mac.
+- [ ] Whether the pauses after a save are shorter in this game.
+
+### Launcher Features in RecompLauncher
+
+RecompLauncher counts four features since December 2026. Results out of six in older notes use the previous scale.
+
+On 26 December 2026 the Developer Hub showed 3 of 4 for this game with Easy Setup, Game Settings and Cloud Saves. Straight to Game was missing because the profile did not say what Play opens.
+
+- [x] Start the released v0.1.18 packages with the launcher's own arguments and list every window. The Linux AppImage and the Windows EXE under Wine open the game without the disc picker. A small test window stood in for the compiled game. As a control, a normal start of the EXE showed the picker.
+- [x] Add `"opens": "game"` to `start` in `recomplauncher.json` and cover it with a unit test.
+- [x] Close the empty console window that stayed beside the game when RecompLauncher started the Windows EXE. It can still flash at the start. Messages and the exit code reach the launcher as before.
+- [ ] Repeat the start in RecompLauncher on Windows and with the macOS package.
+- [ ] Confirm 4 of 4 on the Hub card. RecompLauncher reads the profile inside the release; v0.1.19 is the first with the entry.
+
 ### Checks still open
 
 Test the published listing in the RecompLauncher desktop client once available. Check sustained performance on other GPUs, additional career events and physical wheel calibration. Keep physical force feedback off until steering forces and motor stops are verified on hardware.
@@ -360,4 +425,8 @@ The Back + LB and Back + RB shortcuts still use the physical shoulders for L2 an
 
 Setup checks the pinned backend archive before unpacking it in a temporary directory. If Windows tar fails, setup retries with .NET. A previously interrupted backend missing required files is moved aside as `incomplete-*` in the same setup folder once the replacement is ready. This recovery leaves your game image and saves in place.
 
+The source folder includes the ps2nr commit and the first twelve digits of the game SDK checksum. Linux and macOS also include the runner revision. Setup removes other folders with such a name once the new build is ready. Under a link it touches nothing.
+
 [RetroAchievements sign-in and race startup](docs/retroachievements.md)
+
+The button layouts of controllers that SDL does not know come from the community's [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) at commit `70f82c2cf9390c3f0add552eb36b60d360c4f91d`, unchanged, under the [zlib licence](third_party/gamecontrollerdb/LICENSE).

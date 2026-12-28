@@ -27,16 +27,21 @@ $stage = [IO.Directory]::CreateDirectory((Join-Path $output ('.txrd-build-' + [G
 $candidate = Join-Path $stage $exeName
 $response = Join-Path $stage 'compile.rsp'
 $resources = [ordered]@{
+    'support/scripts/Backend.ps1' = (Join-Path $PSScriptRoot 'Backend.ps1')
     'support/scripts/VerifiedTools.ps1' = (Join-Path $PSScriptRoot 'VerifiedTools.ps1')
     'support/scripts/Run-Windows.ps1' = (Join-Path $PSScriptRoot 'Run-Windows.ps1')
     'support/scripts/Inspect-Disc.py' = (Join-Path $PSScriptRoot 'Inspect-Disc.py')
     'support/scripts/Run-PreparedWindows.py' = (Join-Path $PSScriptRoot 'Run-PreparedWindows.py')
     'support/scripts/Warm-Stage.py' = (Join-Path $PSScriptRoot 'Warm-Stage.py')
+    'support/scripts/Warm-Card.py' = (Join-Path $PSScriptRoot 'Warm-Card.py')
     'support/recomplauncher.json' = (Join-Path $root 'recomplauncher.json')
     'support/LICENSE' = (Join-Path $root 'LICENSE')
     "support/sources/$backend" = $archive
 }
 $resources['support/patches/LICENSE'] = Join-Path $root 'patches/LICENSE'
+foreach ($name in 'gamecontrollerdb.txt', 'LICENSE', 'COMMIT') {
+    $resources["support/third_party/gamecontrollerdb/$name"] = Join-Path $root "third_party/gamecontrollerdb/$name"
+}
 $options = @('/nologo', '/optimize+', '/target:exe', '/platform:x64', '/reference:System.Windows.Forms.dll', "/out:`"$candidate`"", "/win32icon:`"$(Join-Path $root 'store-art/icon.ico')`"")
 foreach ($resource in $resources.GetEnumerator()) {
     $options += "/resource:`"$($resource.Value)`",$($resource.Key),private"
