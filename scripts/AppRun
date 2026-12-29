@@ -4,9 +4,9 @@ set -euo pipefail
 install=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 support="$install/support"
 version=$(<"$support/version.txt")
-revision=66b45270e204a3ab83f134ead6c286b1915c12f9
+revision=4814ac0986bfa44f2387a50639f03c59c9d61b11
 export PS2_GS_PCSX2=0
-runner_revision=txrd-28
+runner_revision=txrd-29
 
 fail() { local code=$1; shift; printf '%s\n' "$*" >&2; exit "$code"; }
 progress() { printf 'progress %s %s\n' "$1" "$2"; }
@@ -91,7 +91,7 @@ data=$(realpath -- "$data")
 setup=${setup:-"$data/cache/setup"}
 mkdir -p -- "$setup"
 setup=$(realpath -- "$setup")
-backend="$setup/linux-ps2-native-recomp-$revision-84b2b972a379-$runner_revision"
+backend="$setup/linux-ps2-native-recomp-$revision-36200a82dffa-$runner_revision"
 
 exec 9>"$setup/.txrd-linux.lock"
 flock 9
@@ -108,7 +108,7 @@ if [[ ! -x "$backend/scripts/port.sh" ]]; then
     (
         staging=$(mktemp -d -- "$setup/.txrd-stage.XXXXXXXX")
         trap '[[ -z $staging ]] || rm -rf -- "$staging"' EXIT
-        printf '%s  %s\n' 84b2b972a379f35e438705a15d6afa0414a39eca8acda80a25e15322aa4b7ed2 "$support/backend.zip" | sha256sum --check --status
+        printf '%s  %s\n' 36200a82dffaea3d19214fb2d4348bb3ccb72e6472ab4d544cc7cdc94b528a51 "$support/backend.zip" | sha256sum --check --status
         unzip -q "$support/backend.zip" -d "$staging"
         mv -T -- "$staging/ps2-native-recomp-$revision" "$backend"
         rmdir -- "$staging"

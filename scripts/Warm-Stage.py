@@ -13,6 +13,9 @@ import tempfile
 from pathlib import Path
 
 
+PICTURE_EVERY = 100
+
+
 def retry_busy(operation):
     """Allow Windows to release an image mapping after the runner exits."""
     for pause in (0.05, 0.1, 0.2, 0.4, 0.8, 1.6):
@@ -65,6 +68,18 @@ def build_counts(work):
     return ready, objects
 
 
+def pictures_drawn(work):
+    # A long way through the game compiles nothing and logs nothing. Its pictures show that it still runs.
+    # Only the newest one stays: they are large.
+    pictures = sorted((work / "pictures").glob("frame_*.ppm"), key=lambda file: (len(file.name), file.name))
+    for old in pictures[:-1]:
+        try:
+            old.unlink()
+        except OSError:
+            pass  # still open on Windows, gone with the folder
+    return int(re.sub(r"\D", "", pictures[-1].stem) or 0) if pictures else 0
+
+
 def run_bounded(command, work, env, log, progress=False):
     windows = os.name == "nt"
     with log.open("wb") as output, subprocess.Popen(
@@ -77,6 +92,8 @@ def run_bounded(command, work, env, log, progress=False):
         # can exceed eight minutes on the first run, especially while linking.
         last_change = start
         previous = None
+        # A PC that needs more than four minutes for a fifth of the way cannot finish it in twenty.
+        fifth = max(1, int(command[command.index("--frames") + 1]) // 5)
         while True:
             try:
                 status = process.wait(timeout=20)
@@ -84,13 +101,14 @@ def run_bounded(command, work, env, log, progress=False):
             except subprocess.TimeoutExpired:
                 now = time.monotonic()
                 ready, objects = build_counts(work)
-                state = (os.fstat(output.fileno()).st_size, ready, objects)
+                drawn = pictures_drawn(work)
+                state = (os.fstat(output.fileno()).st_size, ready, objects, drawn // fifth)
                 if state != previous:
                     previous, last_change = state, now
                 crashed = b"[crash] the program crashed:" in log.read_bytes()
                 if not crashed and now - start < 1200 and now - last_change < 240:
                     prefix = "progress 0.90 " if progress else ""
-                    detail = f", {ready} cache files, {objects} object files"
+                    detail = f", picture {drawn}, {ready} cache files, {objects} object files"
                     print(f"{prefix}Preparing opening caches ({int(now - start)}s{detail})", flush=True)
                     continue
                 if windows:
@@ -143,6 +161,7 @@ def warm(args):
     log = cache / "easy-setup-warmup.log"
     with scratch(cache) as directory:
         work = Path(directory)
+        (work / "pictures").mkdir()
         env = {name: value for name, value in os.environ.items()
                if not name.upper().startswith(("PS2_", "SDL_"))}
         # Match both play paths. A temporary override must not erase a saved recovery.
@@ -167,7 +186,8 @@ def warm(args):
         limit = 4700
         command = [str(args.runner), "--disc", str(args.disc), "--game-dir", directory,
                    "--no-record", "--memcard", str(work / "temporary.ps2"),
-                   "--ntsc", "--frames", str(limit)]
+                   "--ntsc", "--frames", str(limit),
+                   "--frames-dir", str(work / "pictures"), "--frame-every", str(PICTURE_EVERY)]
         # Opening movies use EE only. Category Challenge starts the showroom VU code.
         for press in ("500:start:15", "960:start:15", "1660:start:12", "2250:cross:12",
                       "2760:right:10", "3020:cross:12", "3430:cross:10", "3900:cross:10"):

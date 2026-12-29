@@ -8,8 +8,8 @@ import tempfile
 import zipfile
 
 GAME = "tokyo-xtreme-racer-drift"
-REV = "66b45270e204a3ab83f134ead6c286b1915c12f9"
-SHA256 = "84b2b972a379f35e438705a15d6afa0414a39eca8acda80a25e15322aa4b7ed2"
+REV = "4814ac0986bfa44f2387a50639f03c59c9d61b11"
+SHA256 = "36200a82dffaea3d19214fb2d4348bb3ccb72e6472ab4d544cc7cdc94b528a51"
 ROOT = Path(__file__).resolve().parents[1]
 NAME = f"ps2-native-recomp-{REV}"
 

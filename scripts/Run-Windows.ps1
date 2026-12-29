@@ -48,14 +48,14 @@ if ($RenderScale -in @('low-spec', 'low-spec-single') -or ([Environment]::Proces
 $root = Split-Path -Parent $PSScriptRoot
 $local = Join-Path $root 'local'
 $setup = if ($SetupDirectory) { [IO.Path]::GetFullPath($SetupDirectory) } else { Join-Path $local 'setup' }
-$backendRevision = '66b45270e204a3ab83f134ead6c286b1915c12f9'
-$runnerRevision = 'txrd-28'
-$backend = Join-Path $setup "ps2-native-recomp-$backendRevision-84b2b972a379"
+$backendRevision = '4814ac0986bfa44f2387a50639f03c59c9d61b11'
+$runnerRevision = 'txrd-29'
+$backend = Join-Path $setup "ps2-native-recomp-$backendRevision-36200a82dffa"
 $toolchain = if ($ToolsDirectory) { (Resolve-Path -LiteralPath $ToolsDirectory).Path } else { Join-Path $setup 'portable' }
 $archive = if ($BackendArchive) { (Resolve-Path -LiteralPath $BackendArchive).Path } else {
-    Join-Path $setup "ps2-native-recomp-$backendRevision-84b2b972a379.zip"
+    Join-Path $setup "ps2-native-recomp-$backendRevision-36200a82dffa.zip"
 }
-$archiveHash = '84B2B972A379F35E438705A15D6AFA0414A39ECA8ACDA80A25E15322AA4B7ED2'
+$archiveHash = '36200A82DFFAEA3D19214FB2D4348BB3CCB72E6472AB4D544CC7CDC94B528A51'
 $discPath = (Resolve-Path -LiteralPath $Disc).Path
 if (![IO.File]::Exists($discPath) -or [IO.Path]::GetExtension($discPath) -ine '.iso') {
     throw 'Choose an extracted PS2 DVD ISO.'
@@ -270,12 +270,16 @@ try {
     $compiler = Join-Path $toolchain 'llvm-mingw/bin/clang++.exe'
     & (Join-Path $toolchain 'python/python.exe') -B -I (Join-Path $PSScriptRoot 'Run-PreparedWindows.py') --stage-runtime $compiler $runner
     if ($LASTEXITCODE) { throw 'Could not stage the Windows runner dependencies. Run setup again.' }
+    $readyMessage = 'progress 1.0 Ready to play'
     if (!$Direct) {
         $warmOptions = @('--disc', $discPath, '--runner', $runner, '--compiler', $compiler,
             '--cache', $runtime, '--serial', $identity.serial, '--version', $identity.version)
         if ($Mode -eq 'Prepare') { $warmOptions += '--progress' }
         & (Get-TxrCommandPath $python) -B -I (Join-Path $PSScriptRoot 'Warm-Stage.py') @warmOptions
-        if ($LASTEXITCODE) { Write-Warning 'TXRD warm-up did not finish. Live compilation remains available.' }
+        if ($LASTEXITCODE) {
+            Write-Warning 'TXRD warm-up did not finish. Live compilation remains available.'
+            $readyMessage = 'progress 1.0 Setup complete. Cache preparation failed. First launch will compile during play.'
+        }
         # The graphics driver compiles the shaders now and not behind a black window. Its result never stops the setup.
         $cardOptions = @('--disc', $discPath, '--runner', $runner, '--compiler', $compiler, '--cache', $runtime,
             '--revision', $runnerRevision, '--video', $identity.video)
@@ -288,7 +292,7 @@ try {
         Remove-OldBackends $setup $backend
     }
     if ($Mode -eq 'Prepare') {
-        Write-Output 'progress 1.0 Ready to play'
+        Write-Output $readyMessage
         Write-Output $runner
         return
     }

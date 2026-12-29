@@ -3,6 +3,7 @@ import contextlib
 import importlib.util
 import io
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -98,6 +99,15 @@ class SetupGoesOnTests(unittest.TestCase):
             script = f"set -euo pipefail; {names}; python3() {{ return {status}; }}\n{block}"
             result = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False)
             self.assertEqual((result.returncode, result.stdout), (0, f"progress 1.0 {message}\n"), result.stderr)
+
+    def test_windows_ends_with_the_message_of_apprun(self):
+        text = (ROOT / "scripts/Run-Windows.ps1").read_text(encoding="utf-8-sig")
+        messages = re.findall(r"\$readyMessage = '(.+)'", text)
+        self.assertEqual(messages, re.findall(r"ready_message='(.+)'", (ROOT / "scripts/AppRun").read_text(encoding="utf-8")))
+        self.assertEqual(len(messages), 2)
+        failed = text[text.index("@warmOptions\n"):text.index("$cardOptions = ")]
+        self.assertRegex(failed, r"if \(\$LASTEXITCODE\) \{\s+Write-Warning .+\s+\$readyMessage = 'progress 1.0 Setup complete")
+        self.assertIn("Write-Output $readyMessage", text)
 
     def test_windows_start_sets_the_program_it_passes_on(self):
         text = (ROOT / "scripts/Run-Windows.ps1").read_text(encoding="utf-8-sig")
