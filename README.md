@@ -10,7 +10,7 @@ On Windows, if Direct3D 12 falls back to the older FXC shader compiler, startup 
 
 [Release files](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v1.0.2)
 
-**The game starts from RecompLauncher on every Windows PC.** On some it stopped after a finished setup with "Windows direct launch failed. [WinError 50] The request is not supported". The launcher handed on an input that Windows refuses to pass to another program. The game does not use it any more.
+**The game starts from RecompLauncher on every Windows PC.** On some it stopped after a finished setup with "Windows direct launch failed. [WinError 50] The request is not supported". The mistake was in this program, not in RecompLauncher: it closed its console and still handed on the input of it, which Windows can refuse. The game does not use that input any more.
 
 **An interrupted setup now recovers.** If setup was closed while it unpacked the graphics library, half of the library stayed behind. Every later setup took it for complete, and the game could not be built. Setup now unpacks each library into a temporary folder and moves it into place only when it is complete. It also replaces a half-unpacked library that an earlier version left behind. I tested this on a real Windows with my Tokyo Xtreme Racer Drift 2 port, which has the same setup.
 
