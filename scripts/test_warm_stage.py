@@ -128,7 +128,11 @@ class StageTests(unittest.TestCase):
 
         slow = run(lambda look: look % 3 == 0, 18)
         self.assertEqual(slow[:2], ("finished", 18))
-        self.assertIn("picture 5100", run(lambda look: True, 18)[2])
+        said = run(lambda look: True, 18)[2].splitlines()
+        self.assertEqual(said[1], "progress 0.92 Playing the start of the game unseen, picture 600 of 3000, 0 files compiled, 120 s")
+        self.assertEqual(said[-1], "progress 0.98 Compiling the last programs, 0 files compiled, 1080 s")
+        shares = [line.split()[1] for line in said]
+        self.assertEqual(shares, sorted(shares))
         self.assertEqual(len(slow[3]), 1)
         self.assertEqual(run(lambda look: False)[:2], ("stopped", 5))
         self.assertEqual(run(lambda look: True)[:2], ("stopped", 20))  # twenty minutes are the end in any case

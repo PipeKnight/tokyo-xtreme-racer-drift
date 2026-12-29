@@ -112,7 +112,7 @@ if [[ $mode != inspect ]]; then
 fi
 if [[ ! -x "$backend/scripts/port.sh" ]]; then
     [[ $direct == 0 ]] || fail 3 'Run --prepare with this disc before using --direct.'
-    if [[ $mode == prepare ]]; then echo 'progress 0.05 Preparing the source code'; fi
+    if [[ $mode == prepare ]]; then echo 'progress 0.12 Preparing the source code'; fi
     (
         export LC_ALL=C
         staging=$(mktemp -d -- "$setup/.txrd-stage.XXXXXXXX")

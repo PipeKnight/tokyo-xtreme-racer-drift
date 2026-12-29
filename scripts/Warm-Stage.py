@@ -80,6 +80,13 @@ def pictures_drawn(work):
     return int(re.sub(r"\D", "", pictures[-1].stem) or 0) if pictures else 0
 
 
+def step(drawn, limit, made, seconds):
+    """What the player reads meanwhile. The last programs are still compiled after the last picture."""
+    drawn = min(drawn, limit)
+    doing = f"Playing the start of the game unseen, picture {drawn} of {limit}" if drawn + PICTURE_EVERY <= limit else "Compiling the last programs"
+    return 0.90 + 0.08 * drawn / limit, f"{doing}, {made} files compiled, {seconds} s"
+
+
 def run_bounded(command, work, env, log, progress=False):
     windows = os.name == "nt"
     with log.open("wb") as output, subprocess.Popen(
@@ -93,7 +100,9 @@ def run_bounded(command, work, env, log, progress=False):
         last_change = start
         previous = None
         # A PC that needs more than four minutes for a fifth of the way cannot finish it in twenty.
-        fifth = max(1, int(command[command.index("--frames") + 1]) // 5)
+        limit = int(command[command.index("--frames") + 1])
+        fifth = max(1, limit // 5)
+        made = 0
         while True:
             try:
                 status = process.wait(timeout=20)
@@ -107,9 +116,9 @@ def run_bounded(command, work, env, log, progress=False):
                     previous, last_change = state, now
                 crashed = b"[crash] the program crashed:" in log.read_bytes()
                 if not crashed and now - start < 1200 and now - last_change < 240:
-                    prefix = "progress 0.90 " if progress else ""
-                    detail = f", picture {drawn}, {ready} cache files, {objects} object files"
-                    print(f"{prefix}Preparing opening caches ({int(now - start)}s{detail})", flush=True)
+                    made = max(made, ready + objects)  # the object files of a finished library are deleted
+                    part, text = step(drawn, limit, made, int(now - start))
+                    print(f"progress {part:.2f} {text}" if progress else text, flush=True)
                     continue
                 if windows:
                     try:
@@ -257,6 +266,8 @@ def warm(args):
             command[command.index("--game-dir") + 1] = str(retry)
             command[command.index("--memcard") + 1] = str(retry / "temporary.ps2")
             shutil.copyfile(log, cache / "easy-setup-first-pass.log")
+            shutil.rmtree(work / "pictures", ignore_errors=True)  # the second pass counts from the start again
+            (work / "pictures").mkdir(exist_ok=True)
             prefix = "progress 0.90 " if args.progress else ""
             if driver_fault or (automatic and "on Direct3D 12" in output):
                 env["PS2_GPU_BACKEND"] = "vulkan"
