@@ -6,6 +6,8 @@ Prepare a native runner from your own PlayStation 2 disc with [ps2-native-recomp
 
 ## Changes in v1.0.2
 
+On Windows, if Direct3D 12 falls back to the older FXC shader compiler, startup now skips shaders for unused resolutions. The first manual switch to a different scale can take longer. Auto keeps its fast return to 1×. DXC, Vulkan and Metal keep their existing behavior.
+
 [Release files](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v1.0.2)
 
 **On Linux with an NVIDIA card,** the game could suddenly drop to a few pictures a second and stay there until you closed it. It could also happen during setup, which then gave up preparing the opening. The game now notices this within a fraction of a second and goes on at its normal speed. This fix comes from my Battle Gear 3 port.
