@@ -418,6 +418,26 @@ Published on 27 December 2026 from `186ce56`, built in [run 52002305700](https:/
 - [ ] The whole setup and the game on a real Windows PC, a Steam Deck and a Mac.
 - [ ] Whether the pauses after a save are shorter in this game.
 
+### Release v1.0.2
+
+Published on 29 December 2026 from `4308752`, built in [run 52527487635](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/actions/runs/52527487635). The commits after it are not part of this version.
+
+Checked with the finished files and the American disc `SLUS-21236`, on Linux with an NVIDIA card:
+
+- [x] Checksums, and the contents of the packages against the commit.
+- [x] The update from v1.0.1: memory card and keys stayed as they were, and a quick save from v1.0.1 still loads.
+- [x] The whole setup, a start, the preparation of the graphics card and a start with each of the 34 choices of the launcher settings.
+- [x] One race against a rival up to the result, its replay and the save of the replay: 374 of 374 pictures, the sound and the memory card are the same as in v1.0.1. The program only held the throttle and lost the race.
+- [x] A restart with this card, which loads and plays the replay: 200 of 200 pictures and the sound are the same too.
+- [x] The finished EXE under Wine: its disc check with the right disc and a wrong one, and the begin of the setup.
+- [x] The start with an input as broken as on the affected PCs, on Windows on GitHub. A small program stood in for the game.
+- [ ] Why single sounds start one picture (17 ms) later in some drives. In six drives of the same recording with each version, v1.0.1 and v1.0.2 both did this.
+- [ ] The dark patch that appears in the sky for a moment in the replay at Hakone. v1.0.1 shows it too.
+- [ ] How long the first switch to another scale takes with the FXC shader compiler in this game.
+- [ ] The whole setup and the game on a real Windows PC, a Steam Deck and a Mac.
+- [ ] The discs `SLPM-65246` and `SLKA-25063`.
+- [ ] AMD and Intel graphics cards, real controllers and wheels.
+
 ### Launcher Features in RecompLauncher
 
 RecompLauncher counts four features since December 2026. Results out of six in older notes use the previous scale.
