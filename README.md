@@ -431,7 +431,7 @@ Checked with the finished files and the American disc `SLUS-21236`, on Linux wit
 - [x] A restart with this card, which loads and plays the replay: 200 of 200 pictures and the sound are the same too.
 - [x] The finished EXE under Wine: its disc check with the right disc and a wrong one, and the begin of the setup.
 - [x] The start with an input as broken as on the affected PCs, on Windows on GitHub. A small program stood in for the game.
-- [ ] Why single sounds start one picture (17 ms) later in some drives. In six drives of the same recording with each version, v1.0.1 and v1.0.2 both did this.
+- [x] Why single sounds started one picture (17 ms) later in some test drives with v1.0.1 and v1.0.2. It was my test, not the game. The test pressed the buttons in real time, so a press could reach the game one picture later. With each press set at an exact picture, both versions gave the same sound, byte for byte.
 - [ ] The dark patch that appears in the sky for a moment in the replay at Hakone. v1.0.1 shows it too.
 - [ ] How long the first switch to another scale takes with the FXC shader compiler in this game.
 - [ ] The whole setup and the game on a real Windows PC, a Steam Deck and a Mac.
