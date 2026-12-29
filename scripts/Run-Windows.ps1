@@ -44,12 +44,19 @@ if ($WindowSize) {
 }
 if ($RenderScale -in @('low-spec', 'low-spec-single') -or ([Environment]::ProcessorCount -le 2 -and !$PSBoundParameters.ContainsKey('Jobs'))) {
     $Jobs = [Math]::Min(2, $Jobs)
+} elseif (!$PSBoundParameters.ContainsKey('Jobs')) {
+    # One compiler for each thread of the processor, and never more than the memory can hold: 1 GB for each.
+    $Jobs = [Math]::Min($Jobs, [Environment]::ProcessorCount)
+    try {
+        $memory = (Get-WmiObject Win32_ComputerSystem -ErrorAction Stop).TotalPhysicalMemory
+        $Jobs = [Math]::Max(1, [Math]::Min($Jobs, [int][Math]::Round($memory / 1GB)))
+    } catch { $Jobs = [Math]::Min(4, $Jobs) }
 }
 $root = Split-Path -Parent $PSScriptRoot
 $local = Join-Path $root 'local'
 $setup = if ($SetupDirectory) { [IO.Path]::GetFullPath($SetupDirectory) } else { Join-Path $local 'setup' }
 $backendRevision = '157e1781de61c1b338986a8f6350024838c048f1'
-$runnerRevision = 'txrd-29'
+$runnerRevision = 'txrd-30'
 $toolchain = if ($ToolsDirectory) { (Resolve-Path -LiteralPath $ToolsDirectory).Path } else { Join-Path $setup 'portable' }
 $archive = if ($BackendArchive) { (Resolve-Path -LiteralPath $BackendArchive).Path } else {
     Join-Path $setup "ps2-native-recomp-$backendRevision.zip"
@@ -95,7 +102,7 @@ $discHandle = $null
 $backendStage = $null
 try {
     $discHandle = [IO.File]::OpenRead($discPath)
-    if ($Mode -eq 'Prepare') { Write-Output 'progress 0.05 Preparing the local tools' }
+    if ($Mode -eq 'Prepare') { Write-Output 'progress 0.05 Checking the build tools' }
     $env:TEMP = [IO.Directory]::CreateDirectory((Join-Path $setup 'temp')).FullName
     $env:TMP = $env:TEMP
     $helperPath = Join-Path $PSScriptRoot 'Backend.ps1'
@@ -130,8 +137,9 @@ try {
     if ($PSVersionTable.PSVersion.Major -le 5) { $helperPath = [Management.Automation.WildcardPattern]::Escape($helperPath) }
     . $helperPath
     $environment = Join-Path $toolchain 'env.ps1'
-    Initialize-VerifiedTools $toolchain (Join-Path $sources 'scripts/portable.ps1') $LauncherAssembly -ReadOnly:($Direct -or [bool]$ToolsDirectory)
+    Initialize-VerifiedTools $toolchain (Join-Path $sources 'scripts/portable.ps1') $LauncherAssembly -ReadOnly:($Direct -or [bool]$ToolsDirectory) -Progress:($Mode -eq 'Prepare')
     $env:GIT_CEILING_DIRECTORIES = $setup
+    if ($backendStage -and $Mode -eq 'Prepare') { Write-Output 'progress 0.15 Preparing the source code' }
     if ($backendStage) { Install-PatchedBackend (Get-TxrCommandPath (Join-Path $toolchain 'mingit/cmd/git.exe')) $sources $patchFolder $backend }
     $python = Join-Path $toolchain 'python/python.exe'
     $identityJson = & (Get-TxrCommandPath $python) -B -I (Join-Path $PSScriptRoot 'Inspect-Disc.py') $backend $discPath
@@ -146,7 +154,9 @@ try {
 
     $env:MSYSTEM = 'MINGW64'
     $env:PS2_JOBS = [string]$Jobs
-    & (Get-TxrCommandPath $environment) -Quiet -Keep 'MSYSTEM', 'PS2_START_HINT', 'PS2_JOBS', 'PS2_GS', 'PS2_GPU_BACKEND', 'PS2_EE_LIVE_BG', 'PS2_LANGUAGE',
+    $env:PS2_KEEP_DOWNLOADS = '1'
+    if ($Mode -eq 'Prepare') { $env:PS2_PROGRESS = '1' }
+    & (Get-TxrCommandPath $environment) -Quiet -Keep 'MSYSTEM', 'PS2_KEEP_DOWNLOADS', 'PS2_PROGRESS', 'PS2_START_HINT', 'PS2_JOBS', 'PS2_GS', 'PS2_GPU_BACKEND', 'PS2_EE_LIVE_BG', 'PS2_LANGUAGE',
         'PS2_SCALE', 'PS2_ROAD_AF', 'PS2_MIP_FILTER', 'PS2_PREWARM_ULTRA', 'PS2_INTERP_RANGE', 'PS2_TILE_THREAD', 'PS2_GPU_SUBMIT_THREAD', 'PS2_GPU_LOW_POWER', 'PS2_PAD_PROFILE',
         'PS2_WHEEL_FFB', 'PS2_WHEEL_FFB_INVERT', 'PS2_VU_LIVE_PRIORITY', 'PS2_VU_LIVE_JOBS',
         'PS2_GS_NATIVE32', 'PS2_GS_NATIVE_TRIANGLES', 'PS2_GS_DECODE_SPRITE', 'PS2_GS_TILE_BOUNDS'

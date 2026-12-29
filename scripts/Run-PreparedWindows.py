@@ -17,7 +17,7 @@ from pathlib import Path
 
 
 BACKEND_REVISION = "157e1781de61c1b338986a8f6350024838c048f1"
-RUNNER_REVISION = "txrd-29"
+RUNNER_REVISION = "txrd-30"
 BACKEND_ARCHIVE = "4548f2b3354bb7cd10a42e93b1769ac4d21f69a1f22037f41a8b12a3c146dc4e"  # SHA-256 of the pinned sources
 PATCHES = Path(__file__).resolve().parents[1] / "patches"
 PREPARE_FIRST = "Run --prepare with this disc before using --direct."
@@ -277,7 +277,7 @@ def launch(args, disc, backend, identity, slot):
     print(f"Tokyo Xtreme Racer Drift {identity['serial']} {identity['version']} ({identity['video']})")
     print(f"Runner log: logs/{stderr_path.name}", flush=True)
     with stderr_path.open("wb") as errors, (logs / f"runner-{stamp}.stdout.log").open("wb") as output:
-        status = subprocess.run(command, cwd=player, env=env, stdout=output, stderr=errors,
+        status = subprocess.run(command, cwd=player, env=env, stdin=subprocess.DEVNULL, stdout=output, stderr=errors,
                                 creationflags=subprocess.CREATE_NO_WINDOW, check=False).returncode
     report_video(stderr_path, args.RenderScale)
     if not status and args.FrameLimit:

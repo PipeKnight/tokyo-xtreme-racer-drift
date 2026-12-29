@@ -2,7 +2,7 @@
 # environment script on the strength of a ready marker alone.
 function Initialize-VerifiedTools {
     param([string]$RootPath, [string]$Installer, [string]$LauncherAssembly,
-          [switch]$ReadOnly, [switch]$AutoModellista)
+          [switch]$ReadOnly, [switch]$AutoModellista, [switch]$Progress)
 
     if (-not ('ToolIntegrity' -as [type])) {
         if ($LauncherAssembly) {
@@ -39,7 +39,13 @@ function Initialize-VerifiedTools {
     [void][IO.Directory]::CreateDirectory($Dir)
     $scratch = Join-Path $Dir '.unpack'
     try {
+        $step = 0
         foreach ($tool in $pending) {
+            $step++
+            if ($Progress) {
+                $at = (0.05 + 0.1 * ($step - 1) / $pending.Count).ToString('0.00', [Globalization.CultureInfo]::InvariantCulture)
+                Write-Host "progress $at Downloading and unpacking build tool $step of $($pending.Count): $($tool.Name)"
+            }
             Write-Host "Restoring $($tool.Name) from its verified archive"
             try { Install-Tool $tool }
             catch {

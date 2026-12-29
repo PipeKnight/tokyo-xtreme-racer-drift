@@ -116,7 +116,7 @@ def run_bounded(command, work, env, log, progress=False):
                         subprocess.run(
                             [str(Path(os.environ["SystemRoot"]) / "System32" / "taskkill.exe"),
                              "/PID", str(process.pid), "/T", "/F"],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                             creationflags=subprocess.CREATE_NO_WINDOW, check=False, timeout=15,
                         )
                     finally:
@@ -128,6 +128,40 @@ def run_bounded(command, work, env, log, progress=False):
                 raise subprocess.TimeoutExpired(command[0], int(now-start)) from None
         if status:
             raise subprocess.CalledProcessError(status, command[0])
+
+
+def still_loads(args, cache, files):
+    """Whether this runner takes the prepared libraries. A runner removes what a version with other generated code made, so it gets copies."""
+    stamp = args.runner.stat()
+    checked = f"{args.runner} {stamp.st_size} {stamp.st_mtime_ns}\n"
+    note = cache / ".easy-setup-loads"
+    try:
+        if note.read_text(encoding="utf-8") == checked:
+            return True
+    except (OSError, UnicodeError):
+        pass
+    with scratch(cache) as directory:
+        work = Path(directory)
+        for kind in ("ee", "vu"):
+            (work / kind).mkdir()
+        for file in files:
+            shutil.copyfile(cache / file, work / file)
+        env = {name: value for name, value in os.environ.items() if not name.upper().startswith(("PS2_", "SDL_"))}
+        env.update(PS2_EE_LIVE=str(work / "ee"), PS2_VU_LIVE=str(work / "vu"), PS2_EE_CXX=str(args.compiler), PS2_VU_CXX=str(args.compiler),
+                   PS2_GS="soft", PS2_THREADS="0", TEMP=directory, TMP=directory, TMPDIR=directory)
+        command = [str(args.runner), "--disc", str(args.disc), "--game-dir", directory, "--no-record",
+                   "--memcard", str(work / "temporary.ps2"), "--frames", "2"]
+        if getattr(args, "program", None):
+            command.insert(1, str(args.program))
+        try:
+            subprocess.run(command, cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           check=True, timeout=120, creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+        except (OSError, subprocess.SubprocessError):
+            return True  # No answer. The game itself tells more than this check could.
+        if not all((work / file).is_file() for file in files):
+            return False
+    note.write_text(checked, encoding="utf-8")
+    return True
 
 
 def warm(args):
@@ -147,7 +181,7 @@ def warm(args):
             re.fullmatch(r"(ee|vu)/[0-9a-f]{8}-[A-Za-z0-9_.-]+", file)
             and (cache / file).is_file()
             and (file.endswith(".mark") or (cache / file).stat().st_size > 0) for file in files
-        ):
+        ) and still_loads(args, cache, files):
             return
         # Do not advertise a partially rebuilt cache if a repair is interrupted.
         retry_busy(lambda: marker.unlink(missing_ok=True))

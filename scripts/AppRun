@@ -5,7 +5,7 @@ install=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 support="$install/support"
 version=$(<"$support/version.txt")
 revision=157e1781de61c1b338986a8f6350024838c048f1
-runner_revision=txrd-29
+runner_revision=txrd-30
 
 fail() { local code=$1; shift; printf '%s\n' "$*" >&2; exit "$code"; }
 progress() { printf 'progress %s %s\n' "$1" "$2"; }
@@ -112,7 +112,7 @@ if [[ $mode != inspect ]]; then
 fi
 if [[ ! -x "$backend/scripts/port.sh" ]]; then
     [[ $direct == 0 ]] || fail 3 'Run --prepare with this disc before using --direct.'
-    if [[ $mode == prepare ]]; then echo 'progress 0.05 Preparing the local tools'; fi
+    if [[ $mode == prepare ]]; then echo 'progress 0.05 Preparing the source code'; fi
     (
         export LC_ALL=C
         staging=$(mktemp -d -- "$setup/.txrd-stage.XXXXXXXX")
@@ -137,7 +137,17 @@ ready="$runner_dir/.txrd-ready"
 if [[ ! -x "$runner" || ! -f "$ready" || $(<"$ready") != "$runner_revision" ]]; then
     [[ $direct == 0 ]] || fail 3 'Run --prepare with this disc before using --direct.'
     if [[ $mode == prepare ]]; then echo 'progress 0.15 Building the native runner'; fi
-    export PS2_JOBS=${PS2_JOBS:-8}
+    # One compiler for each thread of the processor, and never more than the memory can hold: 1 GB for each.
+    if [[ -z "${PS2_JOBS:-}" ]]; then
+        jobs=$(nproc 2>/dev/null || echo 4)
+        memory=$(awk '/^MemTotal:/ { printf "%.0f", $2 / 1048576 }' /proc/meminfo 2>/dev/null || true)
+        if [[ -n "$memory" ]] && (( memory < jobs )); then jobs=$memory; fi
+        if (( jobs > 8 )); then jobs=8; fi
+        if (( jobs < 1 )); then jobs=1; fi
+        export PS2_JOBS=$jobs
+    fi
+    export PS2_KEEP_DOWNLOADS=1
+    if [[ $mode == prepare ]]; then export PS2_PROGRESS=1; fi
     "$backend/scripts/port.sh" "$slot" "$disc" --native-only --no-explore </dev/null
     [[ -x "$runner" ]] || fail 3 'Native runner build failed.'
     printf '%s' "$runner_revision" >"$ready"

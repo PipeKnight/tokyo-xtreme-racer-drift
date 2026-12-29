@@ -25,7 +25,7 @@ class StageTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         self.args = SimpleNamespace(cache=self.root, serial="SLUS-21236", version="1.00",
-                                    compiler="cc", disc="disc", runner="runner", progress=True)
+                                    compiler="cc", disc="disc", runner=Path(__file__), progress=True)
 
     def simulate(self, command, work, env, log, progress):
         self.assertEqual(env["PS2_THREADS"], "0")
@@ -207,6 +207,29 @@ class StageTests(unittest.TestCase):
         self.assertTrue((self.root / ".prefer-vulkan").is_file())
         self.assertFalse((self.root / "ee/87654321-failed.dll").exists())
         self.assertTrue(list(self.root.glob(".easy-setup-*")))
+
+    def test_programs_of_another_version_are_prepared_again(self):
+        def runner(command, cwd, env, **options):
+            # As the runner does: what it cannot use is removed, here from the copies.
+            self.assertNotEqual(Path(env["PS2_VU_LIVE"]), self.root / "vu")
+            self.assertEqual(env["PS2_GS"], "soft")
+            if self.refused:
+                next(Path(env["PS2_VU_LIVE"]).iterdir()).unlink()
+
+        with patch.object(stage, "run_bounded", side_effect=self.simulate) as run, \
+                patch.object(stage.subprocess, "run", side_effect=runner) as look:
+            self.refused = False
+            stage.warm(self.args)
+            stage.warm(self.args)
+            stage.warm(self.args)
+            self.assertEqual((run.call_count, look.call_count), (1, 1))  # the same runner is asked once
+            (self.root / ".easy-setup-loads").unlink()
+            self.refused = True
+            stage.warm(self.args)
+            self.assertEqual((run.call_count, look.call_count), (2, 2))
+            look.side_effect = subprocess.TimeoutExpired("runner", 1)
+            stage.warm(self.args)
+            self.assertEqual((run.call_count, look.call_count), (2, 3))
 
     def test_warm_and_repair_incomplete_cache(self):
         with patch.object(stage, "run_bounded", side_effect=self.simulate) as run:
