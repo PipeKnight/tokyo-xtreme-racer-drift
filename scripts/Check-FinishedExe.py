@@ -4,7 +4,7 @@
 
 The EXE is marked as downloaded, as a browser does it. It runs as RecompLauncher starts it (--prepare) and as a double-click does once a disc is chosen.
 --over: an older EXE sets the same folder up first, once broken off at the tools and once up to the compiler, then the new one goes over it.
-The tools come from their own sites, about 300 MB. The site of BusyBox refuses GitHub's machines: there the setup ends at that tool, and without
+The tools come from their own sites, about 300 MB. The site of BusyBox refuses GitHub's machines or does not answer them: there the setup ends at that tool, and without
 --needs-compiler this counts as passed when all the others were installed. No game data.
 After my WRC Rally Evolved port (655d29b)."""
 import argparse
@@ -61,9 +61,9 @@ def disc(path):
 
 
 def only_busybox_refused(said, tools):
-    """Did the setup end because BusyBox's site refuses this machine, with every other tool in its place in the folder TOOLS?"""
+    """Did the setup end because BusyBox's site refuses this machine or does not answer it, with every other tool in its place in the folder TOOLS?"""
     end = re.sub(r"\s", "", "\n".join(said.splitlines()[-60:]))  # PowerShell breaks long lines anywhere, also inside a word
-    refused = re.search(r"Couldnotreachhttps://frippery\.org/\S{0,300}?\(403\)", end) is not None
+    refused = re.search(r"Couldnotreachhttps://frippery\.org/\S{0,300}?(\(403\)|\(429\)|\(5\d\d\)|Unabletoconnect|timedout)", end) is not None
     return refused and all((tools / name / ".installed").is_file() for name in OTHER_TOOLS)
 
 
@@ -117,7 +117,7 @@ def main():
         fetched = re.findall(r"^Restoring (\S+)", said, re.M)
         refused = not args.needs_compiler and only_busybox_refused(said, tools)
         good = "network location" not in said and (reached or refused)
-        result = "the compiler works" if reached else "all tools but BusyBox, whose site refuses this machine" if refused else "STOPPED: " + " / ".join(said.splitlines()[-4:])[:600]
+        result = "the compiler works" if reached else "all tools but BusyBox, whose site does not serve this machine" if refused else "STOPPED: " + " / ".join(said.splitlines()[-4:])[:600]
         print(f"{'ok   ' if good or old else 'WRONG'} {name}: {result}; tools not there before: {', '.join(fetched) or 'none'}", flush=True)
         if not good and not old:
             faults.append(name)

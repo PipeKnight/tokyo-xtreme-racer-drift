@@ -41,7 +41,10 @@ class RefusedToolTests(unittest.TestCase):
             for width in 1000, 120, *range(20, 60):  # wherever the console breaks the lines
                 wrapped = "\n".join(line[at:at + width] for line in said.split("\n") for at in range(0, len(line), width))
                 self.assertTrue(check.only_busybox_refused(wrapped, tools), width)
+            silent = said.replace("The remote server returned an error: (403) Forbidden.", "Unable to connect to the remote server")
+            self.assertTrue(check.only_busybox_refused(silent.replace("Could not reach", "Windows setup or launch failed. Could not reach"), tools))  # TOCA 2's words
             self.assertFalse(check.only_busybox_refused(REFUSED.format(name="cmake", url="https://github.com/Kitware/CMake/releases/cmake.zip"), tools))
+            self.assertFalse(check.only_busybox_refused(silent.replace(BUSYBOX, "https://github.com/Kitware/CMake/releases/cmake.zip"), tools))
             self.assertFalse(check.only_busybox_refused(said.replace("(403) Forbidden", "(404) Not Found"), tools))
             self.assertFalse(check.only_busybox_refused("An attempt was made to load an assembly from a network location", tools))
             for name in check.OTHER_TOOLS:
