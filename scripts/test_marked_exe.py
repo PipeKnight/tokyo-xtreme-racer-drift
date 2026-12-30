@@ -2,6 +2,7 @@
 with "An attempt was made to load an assembly from a network location". Taken as bytes, the same program has no such mark.
 
 After my WRC Rally Evolved port (4436a1b)."""
+import importlib.util
 import os
 from pathlib import Path
 import shutil
@@ -11,6 +12,42 @@ import time
 import unittest
 
 SCRIPTS = Path(__file__).resolve().parent
+# What the setup says when a site refuses the machine (portable.ps1). The end of it as GitHub's Windows printed it, broken at 120 columns.
+REFUSED = """Restoring {name} from its verified archive
+  trying again in 5 seconds (try 5 of 5)
+Could not reach {url}
+  The remote server returned an error: (403) Forbidden.
+  To get it by hand: open {url} in a browser, save the file as {name}.exe, put it into C:\\Users\\runneradmin\\AppData\\Local\\Temp\\finished exe 2e4bp3hg\\new\\data\\downloads, then run this again (in the app: press Try again)."""
+BUSYBOX = "https://frippery.org/files/busybox/busybox-w64u-FRP-6075-g169694ebd.exe"
+
+
+def finished_exe():
+    spec = importlib.util.spec_from_file_location("finished_exe", SCRIPTS / "Check-FinishedExe.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class RefusedToolTests(unittest.TestCase):
+    """GitHub's machines get no BusyBox from its site. The test of the finished EXE lets that pass, and nothing else."""
+    def test_only_busybox_may_be_missing(self):
+        check = finished_exe()
+        with tempfile.TemporaryDirectory() as folder:
+            tools = Path(folder)
+            for name in check.OTHER_TOOLS:
+                (tools / name).mkdir()
+                (tools / name / ".installed").write_text("x")
+            said = REFUSED.format(name="busybox", url=BUSYBOX)
+            for width in 1000, 120, *range(20, 60):  # wherever the console breaks the lines
+                wrapped = "\n".join(line[at:at + width] for line in said.split("\n") for at in range(0, len(line), width))
+                self.assertTrue(check.only_busybox_refused(wrapped, tools), width)
+            self.assertFalse(check.only_busybox_refused(REFUSED.format(name="cmake", url="https://github.com/Kitware/CMake/releases/cmake.zip"), tools))
+            self.assertFalse(check.only_busybox_refused(said.replace("(403) Forbidden", "(404) Not Found"), tools))
+            self.assertFalse(check.only_busybox_refused("An attempt was made to load an assembly from a network location", tools))
+            for name in check.OTHER_TOOLS:
+                (tools / name / ".installed").rename(tools / "away")
+                self.assertFalse(check.only_busybox_refused(said, tools), name)
+                (tools / "away").rename(tools / name / ".installed")
 
 
 class MarkedExeTests(unittest.TestCase):
