@@ -8,4 +8,8 @@
 
 **Setup works in folders with square brackets,** such as `Games [PS2]`. It used to stop because it found no compiler.
 
+**On Linux and macOS, closing the game now ends its compilers too.** The game translates some code while you play. If you closed it at such a moment, the compilers went on for a while and slowed down the computer.
+
+**On Linux, setup deletes the old build tools** once the new ones are in place. They used to stay, about 1.5 GB each time setup had to install them again, for example after you moved the data folder.
+
 Setup builds the game once more after this update, so keep the disc image at hand. Your memory card, keys and settings stay.
