@@ -8,6 +8,23 @@ function Move-ToolFolder([string]$From, [string]$To) {
     }
 }
 
+# CMake looks for its list of compilers with a search pattern below its own folder. Square brackets have a meaning there, so in a folder such as
+# "Games [PS2]" it would know no compiler. The edit is the one of TOCA Race Driver 2 Recomp, and ToolIntegrity.cs accepts exactly this.
+function Repair-CompilerSearch([string]$CMake) {
+    if ($CMake -notmatch '[[\]]') { return }
+    foreach ($share in [IO.Directory]::GetDirectories((Join-Path $CMake 'share'), 'cmake-*')) {
+        $module = Join-Path $share 'Modules/CMakeCompilerIdDetection.cmake'
+        $text = [IO.File]::ReadAllText($module)
+        $search = '${CMAKE_ROOT}/Modules/Compiler/*-'
+        if (!$text.Contains($search)) { continue }
+        $begin = 'function(compiler_id_detection outvar lang)'
+        if (!$text.Contains($begin)) { throw 'The compiler search of CMake is not the expected one.' }
+        $escape = '  string(REGEX REPLACE "([][])" "[\\1]" compiler_module_root "${CMAKE_ROOT}")'
+        [IO.File]::WriteAllText("$module.new", $text.Replace($begin, "$begin`n$escape").Replace($search, '${compiler_module_root}/Modules/Compiler/*-'))
+        [IO.File]::Replace("$module.new", $module, [NullString]::Value)
+    }
+}
+
 # Called under the game's setup lock. Never execute the cached installer or
 # environment script on the strength of a ready marker alone.
 function Initialize-VerifiedTools {

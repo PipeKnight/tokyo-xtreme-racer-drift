@@ -103,9 +103,11 @@ def main():
     parser.add_argument("--needs-compiler", action="store_true")
     parser.add_argument("--disc-only", type=Path, help="only write the made-up disc")
     args = parser.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if args.disc_only:
         return disc(args.disc_only)
-    work = args.work or Path(tempfile.mkdtemp(prefix="finished exe "))
+    # Letters of several languages and brackets: no code page of Windows has all the letters, and CMake reads brackets as a pattern.
+    work = args.work or Path(tempfile.mkdtemp(prefix="finished exe [2] José Ł Ж "))
     work.mkdir(parents=True, exist_ok=True)
     logs, image, faults = work / "logs", work / "made-up disc.iso", []
     logs.mkdir(exist_ok=True)
