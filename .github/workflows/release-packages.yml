@@ -28,10 +28,9 @@ jobs:
           python -B -m unittest discover -s scripts -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force build/ci | Out-Null
-          Invoke-WebRequest 'https://recomplauncher.com/schema/recomplauncher.json' -OutFile build/ci/schema.json
           python -m pip install jsonschema==4.23.0
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python -c "import json, jsonschema; from pathlib import Path; jsonschema.validate(json.loads(Path('recomplauncher.json').read_text(encoding='utf-8')), json.loads(Path('build/ci/schema.json').read_text(encoding='utf-8')))"
+          python -B scripts/check_schema.py
           exit $LASTEXITCODE
       - name: Build and verify the portable EXE and Easy Setup ZIP
         shell: pwsh
