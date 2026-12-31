@@ -32,6 +32,21 @@ function Initialize-VerifiedTools {
     $scriptPath = $Installer
     if ($PSVersionTable.PSVersion.Major -le 5) { $scriptPath = [Management.Automation.WildcardPattern]::Escape($Installer) }
     . $scriptPath -Dir $RootPath
+    # With this switch the installer reports the bytes of a download twice a second. Every five seconds is enough to
+    # show that a slow download still moves.
+    $ForApp = $true
+    $sinceLine = [Diagnostics.Stopwatch]::StartNew()
+    $progressTitle = ''
+    function Say([string]$text) {
+        if ($text -match '^@app download (\d+) (\d+)$') {
+            if ($sinceLine.ElapsedMilliseconds -lt 5000 -or [double]$Matches[2] -lt 5MB) { return }
+            $text = '  {0:0} of {1:0} MB' -f ([double]$Matches[1] / 1MB), ([double]$Matches[2] / 1MB)
+            $sinceLine.Reset()
+            $sinceLine.Start()
+        } elseif ($text -match '^  \S+ of \S+ MB \(\d+%\)$') { return }
+        if ($progressTitle -and $text -match '^  (\d+ of \d+ MB|unpacking|checking)') { $text = "$progressTitle, $($text.Trim())" }
+        Write-Host $text
+    }
     $environmentPath = Join-Path $RootPath 'env.ps1'
     $environmentHash = '85227866814312eef494664396e8829f18ecaedc6ff7db11e53a87c74a967dfc'
     $environmentOK = $AutoModellista -or [ToolIntegrity]::TextMatches($environmentPath, $environmentHash)
@@ -50,12 +65,17 @@ function Initialize-VerifiedTools {
     [void][IO.Directory]::CreateDirectory($Dir)
     $scratch = Join-Path $Dir '.unpack'
     try {
+        if ($pending.Count -eq $tools.Count) {
+            Write-Host 'The first setup downloads about 280 MB of tools and builds the game for this PC.'
+            Write-Host 'That usually takes 10 to 30 minutes, longer on a slow PC or connection, and happens only once.'
+        }
         $step = 0
         foreach ($tool in $pending) {
             $step++
             if ($Progress) {
                 $at = (0.05 + 0.1 * ($step - 1) / $pending.Count).ToString('0.00', [Globalization.CultureInfo]::InvariantCulture)
-                Write-Host "progress $at Downloading and unpacking build tool $step of $($pending.Count): $($tool.Name)"
+                $progressTitle = "progress $at Build tool $step of $($pending.Count): $($tool.Name)"
+                Write-Host $progressTitle
             }
             Write-Host "Restoring $($tool.Name) from its verified archive"
             try { Install-Tool $tool }
@@ -65,6 +85,7 @@ function Initialize-VerifiedTools {
                 Install-Tool $tool
             }
             $new = Join-Path $Dir $tool.Name
+            Say '  checking the files'
             if (![ToolIntegrity]::Matches($new, $tool.Name)) { throw "Invalid extracted $($tool.Name) files." }
             $old = Join-Path $RootPath $tool.Name
             $backup = $null

@@ -17,11 +17,13 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 PROGRAM = "SLUS_212.36"
 VIDEO = "NTSC"
 FILES = ("BUILD.TOC", "BUILD.DAT", "MOV/MV1/KAIDO_OP.PSS")  # what the check of the disc looks for besides the boot program
 OTHER_TOOLS = ("llvm-mingw", "cmake", "ninja", "python", "mingit")
+TOOLS_STEP = r"first setup|usually takes|Restoring |Build tool|^  (\d+ of \d+ MB|checksum|unpacking|checking|setting up|trying again)"
 COMPILER = r"\[[1-9]\d*/\d+\] (Building|Linking)|progress 0\.[2-9]\d* (Building|Compiling)"
 
 
@@ -79,9 +81,11 @@ def run(exe, arguments, until, launcher, log, limit=3600):
         subprocess.run([Path(os.environ["SystemRoot"]) / "System32/taskkill.exe", "/PID", str(process.pid), "/T", "/F"], stdin=subprocess.DEVNULL, capture_output=True)
     watch = threading.Timer(limit, end)
     watch.start()
-    said, reached = [], False
+    said, reached, begin = [], False, time.monotonic()
     for line in process.stdout:
         said.append(line.rstrip())
+        if re.search(TOOLS_STEP, line):  # what a player reads during the longest silent part, and when
+            print(f"  {time.monotonic() - begin:6.1f} s  {line.rstrip()}", flush=True)
         if not reached and re.search(until, line):
             reached = True
             end()
