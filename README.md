@@ -4,7 +4,21 @@
 
 Prepare a native runner from your own PlayStation 2 disc with [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/157e1781de61c1b338986a8f6350024838c048f1). The launcher, patches and tests build on the R: Racing Evolution and WRC projects. Keep the game, generated code, cache, logs and memory cards in ignored local storage.
 
+## Changes in v1.0.4
+
+**Wrong colours and a dark triangle are gone.** Advertising boards beside the road could have a wrong tint, such as a yellow board that should be white. In the replay of a run on Hakone a dark triangle stood in the sky. The drawing data left the PS2's vector unit one step too early. I checked a race and a replay on Hakone, not every course.
+
+**Display settings in the game.** Press **F1** and choose **Display settings**: full screen, window size, VSync, less input lag and a line with the speed. Your choice is kept in `keys.ini`. A choice in RecompLauncher or on the command line wins, and its line in the menu is then locked. Less input lag needs a computer with some speed to spare.
+
+**On Windows, setup says how far a download is.** It shows the megabytes every five seconds, names the check of the build tools and says at the start how long the first setup usually takes. A slow connection looked like a program that hangs.
+
+**Setup works in folders with square brackets,** such as `Games [PS2]`. It used to stop because it found no compiler.
+
+Setup builds the game once more after this update, so keep the disc image at hand. Your memory card, keys and settings stay.
+
 ## Changes in v1.0.3
+
+[Release files](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/releases/tag/v1.0.3)
 
 **Setup works with an EXE from the browser.** Windows marks files that a browser saved. With such an EXE the setup stopped at the build tools with a message about a "network location". This affected v0.1.17 to v1.0.2. It works now, and you do not need to unblock the file.
 
