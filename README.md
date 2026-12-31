@@ -491,3 +491,5 @@ The folder of the patched sources is named after the archive and all patches, `b
 [RetroAchievements sign-in and race startup](docs/retroachievements.md)
 
 The button layouts of controllers that SDL does not know come from the community's [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) at commit `70f82c2cf9390c3f0add552eb36b60d360c4f91d`, unchanged, under the [zlib licence](third_party/gamecontrollerdb/LICENSE).
+
+The patch that hands over the vector unit's drawing data one instruction later (`kick-delay`) is by ripsnort, from [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp) commit `ae0af58a`, with the follow-up `97be0401` by exoteric33 where it applies, both under the MIT licence. It was fitted to the pinned backend for Kaido Battle 2 and adjusted here to a neighbouring patch.
