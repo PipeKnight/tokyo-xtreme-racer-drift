@@ -470,6 +470,22 @@ Checked with the finished files and the American disc `SLUS-21236`, on Linux wit
 - [ ] The discs `SLPM-65246` and `SLKA-25063`.
 - [ ] AMD and Intel graphics cards, real controllers and wheels.
 
+### Release v1.0.3
+
+Published on 31 December 2026 from `1885a9e`, built in [run 52646149802](https://github.com/PipeKnight/tokyo-xtreme-racer-drift/actions/runs/52646149802). The commits after it are not part of this version.
+
+Checked with the finished files and the American disc `SLUS-21236`, on Linux with an NVIDIA card:
+
+- [x] Checksums, and the contents of all packages against the commit.
+- [x] The whole setup into an empty folder, and two starts.
+- [x] The update from v1.0.2: it does not build the game again. Memory card and keys stayed as they were, a quick save from v1.0.2 still loads, and all compared pictures are the same as in v1.0.2.
+- [x] A second start while the game runs: it is refused, the first game goes on and its memory card stays as it was.
+- [x] The finished EXE under Wine: its version, its disc check with the right disc and a wrong one, and the begin of the setup. A stand-in took the place of the game.
+- [x] The finished EXE, marked as a file from a browser, on Windows on GitHub with a made-up disc: the setup installs its tools. It ended before the compiler, because the site of one tool (BusyBox) did not answer GitHub's machine.
+- [ ] A race, the sound, the choices of the launcher settings and the preparation of the graphics card. They were checked in v1.0.2, and the game is the same.
+- [ ] The whole setup and the game on a real Windows PC, a Steam Deck and a Mac.
+- [ ] AMD and Intel graphics cards, real controllers and wheels.
+
 ### Launcher Features in RecompLauncher
 
 RecompLauncher counts four features since December 2026. Results out of six in older notes use the previous scale.
