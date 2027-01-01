@@ -23,4 +23,15 @@ int main() {
     AutoScale pal;
     pal.enabled = true;
     assert(feed(pal, 80, 25, true) == 1);
+
+    // Pictures during which programs are still being compiled, and ten more, do not count.
+    AutoScale busy;
+    std::uint64_t calls = 0;
+    for (int i = 0; i < 200; ++i) assert(busy.compiling(calls += 3000));
+    for (int i = 0; i < 10; ++i) assert(busy.compiling(calls += 100));
+    for (int i = 0; i < 200; ++i) assert(!busy.compiling(calls += 100));
+    // Without a compiler the slow way never ends: the rule gives up after 3,000 pictures in all.
+    for (int i = 0; i < 2800; ++i) assert(busy.compiling(calls += 3000));
+    for (int i = 0; i < 10; ++i) assert(busy.compiling(calls += 3000));
+    for (int i = 0; i < 200; ++i) assert(!busy.compiling(calls += 3000));
 }
