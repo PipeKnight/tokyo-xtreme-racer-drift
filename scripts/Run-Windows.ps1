@@ -158,7 +158,7 @@ try {
     $env:PS2_KEEP_DOWNLOADS = '1'
     if ($Mode -eq 'Prepare') { $env:PS2_PROGRESS = '1' }
     & (Get-TxrCommandPath $environment) -Quiet -Keep 'MSYSTEM', 'PS2_KEEP_DOWNLOADS', 'PS2_PROGRESS', 'PS2_START_HINT', 'PS2_JOBS', 'PS2_GS', 'PS2_GPU_BACKEND', 'PS2_EE_LIVE_BG', 'PS2_LANGUAGE',
-        'PS2_SCALE', 'PS2_ROAD_AF', 'PS2_MIP_FILTER', 'PS2_PREWARM_ULTRA', 'PS2_INTERP_RANGE', 'PS2_TILE_THREAD', 'PS2_GPU_SUBMIT_THREAD', 'PS2_GPU_LOW_POWER', 'PS2_PAD_PROFILE',
+        'PS2_SCALE', 'PS2_ROAD_AF', 'PS2_MIP_FILTER', 'PS2_PREWARM_ULTRA', 'PS2_INTERP_RANGE', 'PS2_DISC_BESIDE', 'PS2_FIELD_LINES', 'PS2_FIELD_MOTION', 'PS2_TILE_THREAD', 'PS2_GPU_SUBMIT_THREAD', 'PS2_GPU_LOW_POWER', 'PS2_PAD_PROFILE',
         'PS2_WHEEL_FFB', 'PS2_WHEEL_FFB_INVERT', 'PS2_VU_LIVE_PRIORITY', 'PS2_VU_LIVE_JOBS',
         'PS2_GS_NATIVE32', 'PS2_GS_NATIVE_TRIANGLES', 'PS2_GS_DECODE_SPRITE', 'PS2_GS_TILE_BOUNDS'
     $runnerDirectory = Join-Path $backend "build/native-$game"
@@ -246,6 +246,10 @@ try {
             Write-Warning 'TXRD warm-up did not finish. Live compilation remains available.'
             $readyMessage = 'progress 1.0 Setup complete. Cache preparation failed. First launch will compile during play.'
         }
+        # All vector programs of this disc, so that none is compiled while driving. The game compiles what is missing, so this never stops the setup.
+        $programOptions = @('--disc', $discPath, '--runner', $runner, '--compiler', $compiler, '--cache', $runtime)
+        if ($Mode -eq 'Prepare') { $programOptions += '--progress' }
+        & (Get-TxrCommandPath $python) -B -I (Join-Path $PSScriptRoot 'Warm-Programs.py') @programOptions
         # The graphics driver compiles the shaders now and not behind a black window. Its result never stops the setup.
         $cardOptions = @('--disc', $discPath, '--runner', $runner, '--compiler', $compiler, '--cache', $runtime,
             '--revision', $runnerRevision, '--video', $identity.video)
@@ -312,6 +316,11 @@ try {
     if ($ControllerLayout) { $env:PS2_PAD_PROFILE = $ControllerLayout }
     # button layouts of controllers that SDL does not know
     if (!$env:PS2_PAD_LIST) { $env:PS2_PAD_LIST = Join-Path $root 'third_party/gamecontrollerdb/gamecontrollerdb.txt' }
+    # The game draws every second field half a line lower. The window shows both where they belong and mixes them only where the picture stands still. 0 switches it off.
+    if (!$Headless) {
+        if (!$env:PS2_FIELD_LINES) { $env:PS2_FIELD_LINES = '1' }
+        if (!$env:PS2_FIELD_MOTION) { $env:PS2_FIELD_MOTION = '1' }
+    }
     # this game does not pause by itself when its controller is lost, so it sees no empty port and need not set the controller up again
     if (!$env:PS2_PAD_EMPTY) { $env:PS2_PAD_EMPTY = '0' }
     if (!$Headless -and $RenderScale -in @('3', '4', '6', '8')) {

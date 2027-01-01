@@ -215,7 +215,7 @@ def launch(args, disc, backend, identity, slot):
     temp.mkdir(parents=True, exist_ok=True)
     cache = player / "cache" / BACKEND_REVISION / slot
     allowed = {"PS2_GS", "PS2_GPU_BACKEND", "PS2_EE_LIVE_BG", "PS2_LANGUAGE", "PS2_SCALE", "PS2_ROAD_AF", "PS2_MIP_FILTER",
-               "PS2_INTERP_RANGE", "PS2_TILE_THREAD", "PS2_GPU_SUBMIT_THREAD", "PS2_GPU_LOW_POWER",
+               "PS2_INTERP_RANGE", "PS2_DISC_BESIDE", "PS2_FIELD_LINES", "PS2_FIELD_MOTION", "PS2_TILE_THREAD", "PS2_GPU_SUBMIT_THREAD", "PS2_GPU_LOW_POWER",
                "PS2_PAD_PROFILE", "PS2_WHEEL_FFB", "PS2_WHEEL_FFB_INVERT", "PS2_VU_LIVE_PRIORITY",
                "PS2_VU_LIVE_JOBS", "PS2_GS_NATIVE32", "PS2_GS_NATIVE_TRIANGLES",
                "PS2_GS_DECODE_SPRITE", "PS2_GS_TILE_BOUNDS"}
@@ -251,6 +251,10 @@ def launch(args, disc, backend, identity, slot):
         env["PS2_PAD_PROFILE"] = args.ControllerLayout
     # button layouts of controllers that SDL does not know
     env.setdefault("PS2_PAD_LIST", str(Path(__file__).resolve().parents[1] / "third_party/gamecontrollerdb/gamecontrollerdb.txt"))
+    # The game draws every second field half a line lower. The window shows both where they belong and mixes them only where the picture stands still. 0 switches it off.
+    if not args.Headless:
+        env.setdefault("PS2_FIELD_LINES", "1")
+        env.setdefault("PS2_FIELD_MOTION", "1")
     # this game does not pause by itself when its controller is lost, so it sees no empty port and need not set the controller up again
     env.setdefault("PS2_PAD_EMPTY", "0")
     if not args.Headless and presentation == "sdl" and getattr(args, "VSync", "auto") != "auto":

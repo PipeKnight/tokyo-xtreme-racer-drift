@@ -1,0 +1,502 @@
+Mix two fields only where the picture stands still (PS2_FIELD_MOTION=1)
+
+By PipeKnight, from Enthusia Professional Racing (MIT), placed in this project's engine. Changed here: it works above 4x as well. Off without the setting. Where the
+graphics memory has no room for four fields, the window mixes both fields everywhere, as before. Needs field-lines.patch. Test: ps2fieldmotiontest.
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index fdd9874..64f1f5b 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -245,6 +245,9 @@ if(NOT EMSCRIPTEN)
+     # VSync, less input lag, the speed display and the window size: values, order, lines of the quick menu, no window needed
+     add_executable(ps2displaysettingstest EXCLUDE_FROM_ALL tests/display_settings.cpp)
+     # the lines of the picture each video mode shows (480p must not be cut like a TV picture): ninja ps2displaylinestest
++    # Which pixels of two fields are mixed (PS2_FIELD_MOTION, no game data): cmake --build build --target ps2fieldmotiontest
++    add_executable(ps2fieldmotiontest EXCLUDE_FROM_ALL tests/field_motion.cpp)
++    target_include_directories(ps2fieldmotiontest PRIVATE runtime/src)
+     add_executable(ps2displaylinestest EXCLUDE_FROM_ALL tests/display_lines.cpp)
+     target_include_directories(ps2displaylinestest PRIVATE runtime/src)
+     target_link_libraries(ps2displaylinestest PRIVATE ps2runtime)
+diff --git a/runtime/src/gs/field_motion.hpp b/runtime/src/gs/field_motion.hpp
+new file mode 100644
+index 0000000..cd20c38
+--- /dev/null
++++ b/runtime/src/gs/field_motion.hpp
+@@ -0,0 +1,68 @@
++// PS2_FIELD_MOTION=1, for games that draw a new picture for every field: mix two fields only where the picture stands still.
++//
++// The window averages the last two fields, so that text and thin lines whose rows are spread over both are complete. What moves then shows
++// twice. With the setting what moves comes from the newest field alone. A pixel is marked when it differs from the field before the last,
++// which has the same rows as the newest, or when the last field differs from the one two before it (it was there for one field only). A pixel
++// moves when it or one of twelve around it is marked: in running digits single pixels often keep their colour while the digit changes.
++// The two outermost lines at the top and at the bottom are always mixed, because a game may leave them black in every second field.
++// gs.wgsl and blit.wgsl have the same rule for the window that the graphics card draws.
++#pragma once
++
++#include <cstddef>
++#include <cstdint>
++#include <cstdlib>
++#include <cstring>
++#include <vector>
++
++namespace ps2::gs {
++
++inline constexpr int kFieldMotion = 12;  // steps of 255 a colour may change without counting as moved (gs.wgsl has the same number)
++
++inline bool field_motion() {
++    static const char *value = std::getenv("PS2_FIELD_MOTION");
++    static const bool on = value && std::strcmp(value, "1") == 0;
++    return on;
++}
++
++// Where the marks are looked for, in lines of the picture
++inline constexpr int kAround[13][2] = {{0, 0}, {-2, 0}, {2, 0}, {0, -2}, {0, 2}, {-4, 0}, {4, 0}, {0, -4}, {0, 4}, {-4, -4}, {4, -4}, {-4, 4}, {4, 4}};
++
++// now, last, before and oldest: the four newest fields, a line is `step` rows high. Plain loops, so that compilers use vector instructions.
++inline void mix_still(std::uint32_t *to, const std::uint32_t *now, const std::uint32_t *last, const std::uint32_t *before, const std::uint32_t *oldest, std::size_t width, std::size_t height, std::size_t step) {
++    constexpr std::size_t kBlock = 64;
++    static thread_local std::vector<std::uint8_t> marks, moves;
++    const std::size_t count = width * height;
++    marks.resize(count);
++    std::uint8_t a[4 * kBlock], b[4 * kBlock], c[4 * kBlock], d[4 * kBlock], differ[4 * kBlock];
++    for (std::size_t at = 0; at < count; at += kBlock) {
++        const std::size_t n = count - at < kBlock ? count - at : kBlock;
++        std::memcpy(a, now + at, n * 4), std::memcpy(b, last + at, n * 4), std::memcpy(c, before + at, n * 4), std::memcpy(d, oldest + at, n * 4);
++        for (std::size_t i = 0; i < n * 4; ++i) {
++            const std::uint8_t x = a[i] > c[i] ? a[i] - c[i] : c[i] - a[i], y = b[i] > d[i] ? b[i] - d[i] : d[i] - b[i];
++            differ[i] = (x > y ? x : y) > kFieldMotion ? 255 : 0;
++        }
++        std::uint32_t m[kBlock];
++        std::memcpy(m, differ, n * 4);
++        for (std::size_t i = 0; i < n; ++i) marks[at + i] = m[i] ? 255 : 0;
++    }
++    for (std::size_t y = 0; y < height; ++y) {
++        moves.assign(width, 0);
++        if (y >= 2 * step && y + 2 * step < height)
++            for (const auto &around : kAround) {
++                const std::ptrdiff_t dx = around[0] * static_cast<std::ptrdiff_t>(step), row = static_cast<std::ptrdiff_t>(y) + around[1] * static_cast<std::ptrdiff_t>(step);
++                const std::ptrdiff_t w = static_cast<std::ptrdiff_t>(width), first = dx < 0 ? -dx : 0, end = dx < 0 ? w : w - dx;
++                if (row < 0 || row >= static_cast<std::ptrdiff_t>(height)) continue;
++                const std::uint8_t *from = marks.data() + row * w;
++                std::uint8_t *into = moves.data();
++                for (std::ptrdiff_t x = first; x < end; ++x) into[x] |= from[x + dx];
++            }
++        const std::uint32_t *p = now + y * width, *q = last + y * width;
++        std::uint32_t *out = to + y * width;
++        for (std::size_t x = 0; x < width; ++x) {
++            const std::uint32_t both = (p[x] & q[x]) + (((p[x] ^ q[x]) & 0xFEFEFEFEu) >> 1);
++            out[x] = moves[x] ? p[x] : both;
++        }
++    }
++}
++
++} // namespace ps2::gs
+diff --git a/runtime/src/gs/gpu/blit.wgsl b/runtime/src/gs/gpu/blit.wgsl
+index 40af3c2..32285bb 100644
+--- a/runtime/src/gs/gpu/blit.wgsl
++++ b/runtime/src/gs/gpu/blit.wgsl
+@@ -8,7 +8,7 @@ struct Blit {
+     height: u32,
+     current: u32,
+     previous: u32,
+-    blend: u32,  // bit 0: mix both fields; bits 8 to 15 and 16 to 23: rows by which the current and the previous one lie lower (PS2_FIELD_LINES)
++    blend: u32,  // bit 0: mix both fields; bit 1: only where the picture stands still (PS2_FIELD_MOTION), bits 24 to 31: the picture's scale; bits 8 to 15 and 16 to 23: rows by which the current and the previous one lie lower (PS2_FIELD_LINES)
+     out_width: u32,
+     out_height: u32,
+     options: u32,
+@@ -62,9 +62,31 @@ fn sample(base: u32, uv: vec2<f32>) -> vec4<f32> {
+     return mix(top, bottom, f.y);
+ }
+ 
++// PS2_FIELD_MOTION, the rule of field_motion.hpp: true where the picture moves, so that it comes from the newest field alone. Found once for
++// each pixel of the window, from the marks that gs.wgsl leaves in the fourth byte of the newest field.
++var<private> moves: bool = false;
++
++fn find_motion(uv: vec2<f32>) {
++    if ((blit.blend & 2u) == 0u) { return; }
++    let scale = i32(blit.blend >> 24u);
++    let size = vec2<i32>(i32(blit.width), i32(blit.height));
++    let at = clamp(vec2<i32>(floor(uv * vec2<f32>(size))), vec2<i32>(0), size - 1);
++    if (at.y < 2 * scale || at.y >= size.y - 2 * scale) { return; }
++    let lower = i32((blit.blend >> 8u) & 255u);
++    var around = array<vec2<i32>, 13>(vec2<i32>(0, 0), vec2<i32>(-2, 0), vec2<i32>(2, 0), vec2<i32>(0, -2), vec2<i32>(0, 2), vec2<i32>(-4, 0),
++        vec2<i32>(4, 0), vec2<i32>(0, -4), vec2<i32>(0, 4), vec2<i32>(-4, -4), vec2<i32>(4, -4), vec2<i32>(-4, 4), vec2<i32>(4, 4));
++    for (var i = 0; i < 13; i = i + 1) {
++        let p = at + around[i] * scale - vec2<i32>(0, lower);
++        if (p.x < 0 || p.x >= size.x || p.y < 0 || p.y >= size.y) { continue; }
++        // bit 24 is off: marked in the newest field; bit 25, in the middle only: marked around here in the field before it
++        let word = pixels[blit.current + u32(p.y) * blit.width + u32(p.x)];
++        if ((word & select(0x1000000u, 0x3000000u, i == 0)) != select(0x1000000u, 0x3000000u, i == 0)) { moves = true; return; }
++    }
++}
++
+ fn scene(uv: vec2<f32>) -> vec3<f32> {
+     var c = sample(blit.current, uv).rgb;
+-    if ((blit.blend & 1u) != 0u) { c = (c + sample(blit.previous, uv).rgb) * 0.5; }
++    if ((blit.blend & 1u) != 0u && !moves) { c = (c + sample(blit.previous, uv).rgb) * 0.5; }
+     return c;
+ }
+ 
+@@ -165,7 +187,7 @@ fn luma(c: vec3<f32>) -> f32 { return dot(c, vec3<f32>(0.299, 0.587, 0.114)); }
+ // The colour of one source pixel (no blending between pixels): the cheap read the edge test uses.
+ fn scene_texel(x: i32, y: i32) -> vec3<f32> {
+     var c = texel(blit.current, x, y).rgb;
+-    if ((blit.blend & 1u) != 0u) { c = (c + texel(blit.previous, x, y).rgb) * 0.5; }
++    if ((blit.blend & 1u) != 0u && !moves) { c = (c + texel(blit.previous, x, y).rgb) * 0.5; }
+     return c;
+ }
+ 
+@@ -284,6 +306,7 @@ fn reduced_scene(uv: vec2<f32>) -> vec3<f32> {
+ @fragment
+ fn fs(in: VertexOut) -> @location(0) vec4<f32> {
+     var c: vec3<f32>;
++    find_motion(in.uv);
+     if (blit.width > blit.out_width + blit.out_width / 16u || blit.height > blit.out_height + blit.out_height / 16u) {
+         return vec4<f32>(clamp(reduced_scene(in.uv), vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
+     }
+diff --git a/runtime/src/gs/gpu/gpu.cpp b/runtime/src/gs/gpu/gpu.cpp
+index 3bb48fd..ad87226 100644
+--- a/runtime/src/gs/gpu/gpu.cpp
++++ b/runtime/src/gs/gpu/gpu.cpp
+@@ -1,6 +1,7 @@
+ #include "ps2/wide.hpp"
+ #include "gpu.hpp"
+ #include "hwdraw.hpp"
++#include "../field_motion.hpp"
+ #include "overlay.hpp"
+ #include "setup.hpp"
+ #include "tiles.hpp"
+@@ -122,11 +123,6 @@ std::uint32_t g_scale = 1, g_copy_words = 1u << 20, g_field_words = 1u << 19;
+ std::uint32_t g_sharp_2d = 1;
+ bool g_scale_edges = true;  // PS2_SCALE_EDGES=0: upscaled 2D pieces drawn as triangles may read past their texels (EDGE_CLAMP in gs.wgsl)
+ 
+-bool g_low_field[2] = {};  // DisplaySource::low_field of the two pictures in the scratch buffer
+-std::uint32_t field_base(std::uint32_t field) { return g_copy_words + (field & 1u) * g_field_words; }
+-// Blit::blend of blit.wgsl for the picture g_field: half a field line is one line of the full picture, g_scale rows
+-std::uint32_t blend_word(bool mix) { return (mix ? 1u : 0u) | (g_low_field[g_field & 1u] ? g_scale << 8 : 0u) | (g_low_field[(g_field + 1) & 1u] ? g_scale << 16 : 0u); }
+-
+ bool g_timestamps = false;
+ std::uint32_t g_vendor_id = 0;  // PCI vendor id of the chosen adapter (0x8086 Intel), 0 when unknown
+ WGPUQuerySet g_queries = nullptr;
+@@ -135,6 +131,29 @@ bool g_query_pending = false, g_query_ready = false;
+ std::uint64_t g_measured_ns = 0, g_measured = 0, g_total_passes = 0;
+ WGPUDevice g_device = nullptr;
+ WGPUQueue g_queue = nullptr;
++// How many of the newest pictures the scratch buffer holds behind its copy of the memory: two, or four with PS2_FIELD_MOTION where they fit
++std::atomic<std::uint32_t> g_two_fields{0};  // a bit for each scale whose four fields found no room on the card (reserve_scale)
++std::uint32_t fields_held(std::uint32_t scale) {
++    if (!field_motion() || (g_two_fields.load() >> scale & 1u)) return 2;
++    static std::uint64_t most = 0;
++    if (WGPULimits limits = WGPU_LIMITS_INIT; !most && wgpuDeviceGetLimits(g_device, &limits) == WGPUStatus_Success)
++        most = std::min<std::uint64_t>(limits.maxStorageBufferBindingSize, limits.maxBufferSize);
++    return 3ull * kMemorySize * scale * scale <= most ? 4 : 2;
++}
++std::uint64_t scratch_bytes(std::uint32_t scale) { return static_cast<std::uint64_t>(kMemorySize) * scale * scale * (1 + fields_held(scale) / 2); }
++bool g_low_field[4] = {};  // DisplaySource::low_field of the pictures in the scratch buffer
++std::uint32_t g_fields_known = 0;  // pictures of the same size in it, one after the other
++bool g_marked = false;  // the newest of them has the marks of PS2_FIELD_MOTION (gs.wgsl)
++std::uint32_t field_slot(std::uint32_t field) { return field & (fields_held(g_scale) - 1); }
++std::uint32_t field_base(std::uint32_t field) { return g_copy_words + field_slot(field) * g_field_words; }
++// Blit::blend of blit.wgsl for the picture g_field: half a field line is one line of the full picture, g_scale rows
++std::uint32_t blend_word(bool mix) {
++    const bool low = g_low_field[field_slot(g_field)], last_low = g_low_field[field_slot(g_field - 1)];
++    // The rule compares fields of the same kind, so it needs four that alternate.
++    const bool motion = mix && g_marked && g_fields_known >= 3 && low == g_low_field[field_slot(g_field - 2)] && last_low == g_low_field[field_slot(g_field - 3)];
++    return (mix ? 1u : 0u) | (motion ? 2u | g_scale << 24 : 0u) | (low ? g_scale << 8 : 0u) | (last_low ? g_scale << 16 : 0u);
++}
++
+ #ifdef _WIN32
+ // Complete pending startup uploads once before the first game buffer write.
+ // SDL bypasses attach_surface, so prime it during device setup instead.
+@@ -3612,7 +3631,7 @@ struct NativeBuffers {
+ 
+     void prepare() {
+         vram = make_buffer(kMemorySize, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst);
+-        scratch = make_buffer(2ull * kMemorySize, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc);
++        scratch = make_buffer(scratch_bytes(1), WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc);
+         readback = make_buffer(kMemorySize, WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);
+         if (!vram || !scratch || !readback) clear();
+         else std::fprintf(stderr, "[gpu] Reserved native buffers for Auto Scale\n");
+@@ -5177,9 +5196,9 @@ static bool scope_ok(bool *rejected = nullptr) {
+     return result.load() > 0;
+ }
+ 
+-static bool reserve_scale(unsigned requested, NativeBuffers &pending) {
++static bool reserve_fields(unsigned requested, NativeBuffers &pending) {
+     WGPULimits limits = WGPU_LIMITS_INIT;
+-    const std::uint64_t scratch = 2ull * kMemorySize * requested * requested;
++    const std::uint64_t scratch = scratch_bytes(requested), memory = static_cast<std::uint64_t>(kMemorySize) * requested * requested;
+     if (wgpuDeviceGetLimits(g_device, &limits) != WGPUStatus_Success ||
+         limits.maxStorageBufferBindingSize < scratch || limits.maxBufferSize < scratch ||
+         hw::enabled() || g_live || hwcache::g_on || g_bench.configured) {
+@@ -5189,19 +5208,28 @@ static bool reserve_scale(unsigned requested, NativeBuffers &pending) {
+     // Reserve all three scale-dependent buffers before committing the new size.
+     // Limits alone cannot tell us whether the driver still has space.
+     wgpuDevicePushErrorScope(g_device, WGPUErrorFilter_OutOfMemory);
+-    pending.vram = make_buffer(scratch / 2, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst);
++    pending.vram = make_buffer(memory, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst);
+     pending.scratch = make_buffer(scratch, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst);
+-    pending.readback = make_buffer(scratch / 2, WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);
++    pending.readback = make_buffer(memory, WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);
+     if (!scope_ok() || !pending.vram || !pending.scratch || !pending.readback ||
+-        os::env("PS2_TEST_REJECT_ULTRA") == "1") {
++        os::env("PS2_TEST_REJECT_ULTRA") == "1" || (os::env("PS2_TEST_REJECT_ULTRA") == "four" && scratch > 2 * memory)) {
+         pending.clear();
+         std::fprintf(stderr, "[gpu] %ux buffer reservation failed\n", requested);
+         return false;
+     }
+-    std::fprintf(stderr, "[gpu] %ux reserved %llu MiB\n", requested, static_cast<unsigned long long>(2 * scratch >> 20));
++    std::fprintf(stderr, "[gpu] %ux reserved %llu MiB\n", requested, static_cast<unsigned long long>((scratch + 2 * memory) >> 20));
+     return true;
+ }
+ 
++// Above 4x four fields need half as much memory again as two (PS2_FIELD_MOTION). A card without that room keeps the resolution and mixes two.
++static bool reserve_scale(unsigned requested, NativeBuffers &pending) {
++    if (reserve_fields(requested, pending)) return true;
++    if (fields_held(requested) != 4) return false;
++    g_two_fields |= 1u << requested;
++    std::fprintf(stderr, "[gpu] %ux again with two fields instead of four\n", requested);
++    return reserve_fields(requested, pending);
++}
++
+ static void install_scale(NativeBuffers &pending) {
+     g_vram = pending.vram;
+     g_scratch = pending.scratch;
+@@ -5397,7 +5425,7 @@ bool init(Mode m) {
+     g_tables = make_buffer(tables.size() * 4, WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst);
+     wgpuQueueWriteBuffer(g_queue, g_tables, 0, tables.data(), tables.size() * 4);
+     g_clut = make_buffer(static_cast<std::uint64_t>(kClutSlots) * kClutEntries * 4, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst);
+-    if (g_scale <= 4) g_scratch = make_buffer((static_cast<std::uint64_t>(g_copy_words) + 2ull * g_field_words) * 4, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc);
++    if (g_scale <= 4) g_scratch = make_buffer(scratch_bytes(g_scale), WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc);
+     g_cache = make_buffer(static_cast<std::uint64_t>(kCacheWords) * 4, WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst);
+     init_tex_overrides();
+     const std::uint64_t decoded_words = static_cast<std::uint64_t>(kCachedWords) + kDecodedWords + (g_tex_overrides_enabled ? kDecodedOverrideWords : 0);
+@@ -6751,9 +6779,9 @@ void push_display(const DisplaySource &src, std::uint32_t scratch_at, std::uint3
+     g_commands.push_back({kDisplay, (src.width * g_scale + 7) / 8, ((dispatch_height ? dispatch_height : src.height) * g_scale + 7) / 8, param});
+ }
+ 
+-std::uint32_t display_params(const DisplaySource &src, std::uint32_t scratch_at) {
++std::uint32_t display_params(const DisplaySource &src, std::uint32_t scratch_at, bool marks = false) {
+     const DisplayOverlay &o = src.overlay;
+-    return push_params({src.fbp, src.fbw, src.psm, src.dbx, src.dby, src.width, src.height, src.halved ? 1u : 0u, scratch_at,
++    return push_params({src.fbp, src.fbw, src.psm, src.dbx, src.dby, src.width, src.height, (src.halved ? 1u : 0u) | (marks ? 2u : 0u), scratch_at,
+                         o.active ? 1u : 0u, o.fbp, o.fbw, o.psm, o.dbx, o.dby, static_cast<std::uint32_t>(o.x), static_cast<std::uint32_t>(o.y), o.width, o.height});
+ }
+ 
+@@ -6884,7 +6912,7 @@ void set_scale(std::uint32_t new_scale) {
+         install_scale(pending);
+     } else if (!native_buffers.take(on_device)) {
+         g_vram = make_buffer(static_cast<std::uint64_t>(kMemorySize) * g_scale * g_scale, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst);
+-        g_scratch = make_buffer((static_cast<std::uint64_t>(g_copy_words) + 2ull * g_field_words) * 4, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc);
++        g_scratch = make_buffer(scratch_bytes(g_scale), WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc);
+         g_readback = make_buffer(static_cast<std::uint64_t>(g_copy_words) * 4, WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);
+     }
+ 
+@@ -6928,8 +6956,8 @@ void set_scale(std::uint32_t new_scale) {
+         write_state(base_vram, 1, {});
+     }
+     if (g_last_src.width > 0 && g_last_src.height > 0 && g_blit_params) {
+-        const std::uint32_t current = field_base(g_field), previous = field_base(g_field + 1);
+-        g_low_field[g_field & 1u] = g_last_src.low_field;
++        const std::uint32_t current = field_base(g_field), previous = field_base(g_field - 1);
++        g_low_field[field_slot(g_field)] = g_last_src.low_field;
+         const std::uint32_t param = display_params(g_last_src, current);
+         push_display(g_last_src, current, param);
+         const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);
+@@ -6939,6 +6967,7 @@ void set_scale(std::uint32_t new_scale) {
+         wgpuQueueWriteBuffer(g_queue, g_blit_params, 0, blit, sizeof blit);
+         ++g_field;
+         g_have_previous = true;
++        g_fields_known = 1;
+         submit();
+         if (!on_device) wait_idle();
+     }
+@@ -7024,11 +7053,13 @@ bool present(const DisplaySource &src) {
+         ++g_same.shown;
+     }
+     log.skipped(false);
+-    const std::uint32_t current = field_base(g_field), previous = field_base(g_field + 1);
++    const std::uint32_t current = field_base(g_field), previous = field_base(g_field - 1);
+     static const bool weave_off = std::getenv("PS2_NO_DEINTERLACE") != nullptr;
+     const bool blend = src.halved && g_have_previous && g_last_width == src.width && g_last_height == src.height && !weave_off;
+-    g_low_field[g_field & 1u] = src.low_field;
+-    const std::uint32_t param = display_params(src, current);
++    g_low_field[field_slot(g_field)] = src.low_field;
++    if (!g_have_previous || g_last_width != src.width || g_last_height != src.height) g_fields_known = 0;
++    g_marked = fields_held(g_scale) == 4 && g_fields_known >= 2 && static_cast<std::uint64_t>(src.width) * src.height * g_scale * g_scale <= g_field_words;
++    const std::uint32_t param = display_params(src, current, g_marked);
+     push_display(src, current, param);
+     const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);
+     const float aspect = wide::aspect(g_options.widescreen);
+@@ -7038,6 +7069,7 @@ bool present(const DisplaySource &src) {
+     std::memcpy(post::g_blit, blit, sizeof blit);  // written by the next submit (its job with the submit thread), before the frame's other writes
+     post::g_blit_pending = true;
+     ++g_field;
++    ++g_fields_known;
+     g_have_previous = true;
+     g_last_width = src.width;
+     g_last_height = src.height;
+diff --git a/runtime/src/gs/gpu/gs.wgsl b/runtime/src/gs/gpu/gs.wgsl
+index 6f0e766..8496186 100644
+--- a/runtime/src/gs/gpu/gs.wgsl
++++ b/runtime/src/gs/gpu/gs.wgsl
+@@ -547,6 +547,27 @@ fn load_clut(@builtin(local_invocation_index) k: u32, @builtin(workgroup_id) wid
+     }
+ }
+ 
++// PS2_FIELD_MOTION, the rule of field_motion.hpp: the marks for the pixel c of the newest field, kept in its fourth byte for blit.wgsl. Four
++// fields lie in turn behind the copy of the memory, which is as long as two. Bit 24: this pixel differs from the field two before; bit 25:
++// around here the last field is marked with bit 24. A mark is a bit that is off, since the fourth byte is 0xFF without the setting.
++fn motion_marks(c: u32, x: u32, y: u32, w: u32, h: u32) -> u32 {
++    let field = (SCALE * SCALE) << 19u;
++    let slot = prm(8u) / field - 2u;
++    let before = scratch[(2u + ((slot + 2u) & 3u)) * field + y * w + x];
++    let a = vec3<i32>(vec3<u32>(c, c >> 8u, c >> 16u) & vec3<u32>(255u));
++    let b = vec3<i32>(vec3<u32>(before, before >> 8u, before >> 16u) & vec3<u32>(255u));
++    var marks = select(0u, 0x1000000u, any(abs(a - b) > vec3<i32>(12)));
++    let last = (2u + ((slot + 3u) & 3u)) * field;
++    var around = array<vec2<i32>, 13>(vec2<i32>(0, 0), vec2<i32>(-2, 0), vec2<i32>(2, 0), vec2<i32>(0, -2), vec2<i32>(0, 2), vec2<i32>(-4, 0),
++        vec2<i32>(4, 0), vec2<i32>(0, -4), vec2<i32>(0, 4), vec2<i32>(-4, -4), vec2<i32>(4, -4), vec2<i32>(-4, 4), vec2<i32>(4, 4));
++    for (var i = 0; i < 13; i = i + 1) {
++        let p = vec2<i32>(i32(x), i32(y)) + around[i] * i32(SCALE);
++        if (p.x < 0 || p.x >= i32(w) || p.y < 0 || p.y >= i32(h)) { continue; }
++        if ((scratch[last + u32(p.y) * w + u32(p.x)] & 0x1000000u) == 0u) { return marks | 0x2000000u; }
++    }
++    return marks;
++}
++
+ @compute @workgroup_size(8, 8)
+ fn display(@builtin(global_invocation_id) gid: vec3<u32>) {
+     let w = prm(5u) * SCALE;
+@@ -556,7 +577,7 @@ fn display(@builtin(global_invocation_id) gid: vec3<u32>) {
+     }
+     let psm = prm(2u);
+     var sy = gid.y;
+-    if (prm(7u) != 0u) {
++    if ((prm(7u) & 1u) != 0u) {
+         sy = gid.y / 2u;
+     }
+     var c = read_sample(psm, prm(0u), prm(1u), prm(3u) + gid.x / SCALE, prm(4u) + sy / SCALE, (sy % SCALE) * SCALE + gid.x % SCALE);
+@@ -570,7 +591,7 @@ fn display(@builtin(global_invocation_id) gid: vec3<u32>) {
+         let ly = i32(gid.y) - bitcast<i32>(prm(16u)) * i32(SCALE);
+         if (lx >= 0 && ly >= 0 && u32(lx) < prm(17u) * SCALE && u32(ly) < prm(18u) * SCALE) {
+             var oy = u32(ly);
+-            if (prm(7u) != 0u) {
++            if ((prm(7u) & 1u) != 0u) {
+                 oy = oy / 2u;
+             }
+             let opsm = prm(12u);
+@@ -584,6 +605,9 @@ fn display(@builtin(global_invocation_id) gid: vec3<u32>) {
+     // DISPLAY allows pictures up to 2048 x 2048, more than a field's area of `scratch` holds: never write past its end
+     let at = prm(8u) + gid.y * w + gid.x;
+     if (at < arrayLength(&scratch)) {
++        if ((prm(7u) & 2u) != 0u) {
++            c = c & ~motion_marks(c, gid.x, gid.y, w, h);
++        }
+         scratch[at] = c;
+     }
+ }
+diff --git a/runtime/src/gs/gs.cpp b/runtime/src/gs/gs.cpp
+index 077f77a..50e6adc 100644
+--- a/runtime/src/gs/gs.cpp
++++ b/runtime/src/gs/gs.cpp
+@@ -1,5 +1,6 @@
+ #include "ps2/wide.hpp"
+ #include "gs.hpp"
++#include "field_motion.hpp"
+ 
+ #include "gif.hpp"
+ #include "queue.hpp"
+@@ -1933,7 +1934,7 @@ bool copy_frame(const DisplayRegs &r, std::vector<std::uint32_t> &rgba, std::uin
+         const gpu::DisplaySource src{(static_cast<std::uint32_t>(fb) & 0x1FFu) * 32, static_cast<std::uint32_t>(fb >> 9) & 0x3Fu, static_cast<std::uint32_t>(fb >> 15) & 0x1Fu,
+                                      static_cast<std::uint32_t>(fb >> 32) & 0x7FFu, static_cast<std::uint32_t>(fb >> 43) & 0x7FFu, w, h, (r.smode2 & 3u) == 3u, display_overlay(r.pmode, r.smode2, r.dispfb[0], r.display[0], r.display[1]),
+                                      r.low_field};
+-        got = gpu::display_async(src, rgba, width, height, paired, !field_lines(), low_field);
++        got = gpu::display_async(src, rgba, width, height, paired, !field_lines() && !field_motion(), low_field);
+         half_line = height / h;
+     } else
+ #endif
+@@ -1943,6 +1944,28 @@ bool copy_frame(const DisplayRegs &r, std::vector<std::uint32_t> &rgba, std::uin
+         std::memmove(rgba.data() + down, rgba.data(), (rgba.size() - down) * 4);
+     static const bool weave_off = std::getenv("PS2_NO_DEINTERLACE") != nullptr;
+     const bool blend = (r.smode2 & 3u) == 3u && !weave_off;
++    // PS2_FIELD_MOTION: the three fields before this one, newest first. It needs fields that alternate between the two kinds.
++    static std::vector<std::uint32_t> past[3];
++    static bool past_low[3];
++    if (field_motion() && blend && !paired) {
++        const bool usable = past[0].size() == rgba.size() && past[1].size() == rgba.size() && past[2].size() == rgba.size() &&
++                            past_low[1] == low_field && past_low[2] == past_low[0];
++        const bool pair = past[0].size() == rgba.size();
++        static std::vector<std::uint32_t> now;
++        now = rgba;
++        if (usable) {
++            mix_still(rgba.data(), now.data(), past[0].data(), past[1].data(), past[2].data(), width, rgba.size() / width, half_line);
++        } else if (pair) {
++            for (std::size_t i = 0; i < rgba.size(); ++i) rgba[i] = (now[i] & past[0][i]) + (((now[i] ^ past[0][i]) & 0xFEFEFEFEu) >> 1);
++        }
++        now.swap(past[2]);  // the oldest makes room, then the others move back
++        past[2].swap(past[1]);
++        past[1].swap(past[0]);
++        past_low[2] = past_low[1], past_low[1] = past_low[0], past_low[0] = low_field;
++        previous.clear();
++        return true;
++    }
++    for (auto &field : past) field.clear();
+     const bool same_size = previous.size() == rgba.size();
+     // Compact frames hold one row per pair in the first half. Expand backwards
+     // so the output cannot overwrite any unread rows. Keep raw history for weaving.
+diff --git a/tests/field_motion.cpp b/tests/field_motion.cpp
+new file mode 100644
+index 0000000..ba7bf0e
+--- /dev/null
++++ b/tests/field_motion.cpp
+@@ -0,0 +1,49 @@
++// No game data: mix_still (PS2_FIELD_MOTION) averages two fields where the picture stands still and takes the newest where it moves.
++#include "gs/field_motion.hpp"
++
++#include <cstdio>
++#include <vector>
++
++int main() {
++    constexpr std::uint32_t kEven = 0xFF204060u, kOdd = 0xFFE0A060u, kNew = 0xFF00FF00u, kMixed = 0xFF807060u;
++    using ps2::gs::kFieldMotion;
++    int failed = 0;
++    for (const std::size_t step : {std::size_t{1}, std::size_t{3}}) {
++        const std::size_t width = 71 * step, height = 40 * step;
++        // Text: the two kinds of field differ much, each stays the same.
++        std::vector<std::uint32_t> now(width * height, kEven), last(width * height, kOdd), before = now, oldest = last, out(width * height);
++        const auto at = [&](std::size_t x, std::size_t y) { return y * step * width + x * step; };
++        const auto check = [&](const char *what, std::size_t x, std::size_t y, std::uint32_t want) {
++            if (out[at(x, y)] == want) return;
++            ++failed;
++            std::printf("FAIL %s, line %zu, column %zu, step %zu: %08x instead of %08x\n", what, y, x, step, out[at(x, y)], want);
++        };
++        now[at(10, 10)] = kNew;                   // changed in the newest field
++        last[at(30, 10)] = kNew;                  // was there for one field only
++        now[at(50, 10)] = kEven + kFieldMotion;     // as much as may change
++        now[at(50, 30)] = kEven + kFieldMotion + 1; // one step more, in one colour only
++        now[at(70, 20)] = kNew;                   // the last column
++        for (std::size_t x = 0; x < 71 * step; ++x) now[x] = before[x] = 0xFF000000u;  // a black first row in every second field
++        now[at(20, 0)] = kNew;
++        now[at(20, 1)] = kNew;
++        ps2::gs::mix_still(out.data(), now.data(), last.data(), before.data(), oldest.data(), width, height, step);
++        check("changed", 10, 10, kNew);
++        for (const auto &around : ps2::gs::kAround)
++            if (around[0] || around[1]) check("next to it", 10 + around[0], 10 + around[1], kEven);
++        check("not asked", 11, 10, kMixed);
++        check("too far", 15, 10, kMixed);
++        check("gone again", 30, 10, kEven);
++        check("still enough", 50, 10, kMixed + kFieldMotion / 2);
++        check("just moved", 50, 30, kEven + kFieldMotion + 1);
++        check("last column", 70, 20, kNew);
++        check("not the next row's first", 0, 21, kMixed);
++        check("black line", 40, 0, 0xFF705030u);
++        check("black line, moving", 24, 0, 0xFF705030u);
++        check("still", 40, 30, kMixed);
++        std::vector<std::uint32_t> in_place = now;
++        ps2::gs::mix_still(in_place.data(), in_place.data(), last.data(), before.data(), oldest.data(), width, height, step);
++        if (in_place != out) ++failed, std::printf("FAIL in place, step %zu\n", step);
++    }
++    std::printf(failed ? "%d checks failed\n" : "field motion: all checks passed\n", failed);
++    return failed != 0;
++}

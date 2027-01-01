@@ -160,6 +160,10 @@ if (( ! direct )); then
     python3 -B -I "$support/Warm-Stage.py" --disc "$disc" --runner "$runner" --compiler "$CXX" \
         --cache "$cache" --serial "$serial" --version "$disc_version" "${warm_options[@]}" ||
         ready_message='progress 1.0 Setup complete. Cache preparation failed. First launch will compile during play.'
+    # All vector programs of this disc, so that none is compiled while driving. The game compiles what is missing, so this never stops the setup.
+    program_options=()
+    if [[ $mode == prepare ]]; then program_options+=(--progress); fi
+    python3 -B -I "$support/Warm-Programs.py" --disc "$disc" --runner "$runner" --compiler "$CXX" --cache "$cache" "${program_options[@]}" || true
     # The graphics driver compiles the shaders now and not behind a black window. Its result never stops the setup.
     card_options=()
     if [[ $mode == prepare ]]; then card_options+=(--progress); fi
@@ -206,6 +210,8 @@ fi
 if [[ -n "$controller" ]]; then export PS2_PAD_PROFILE="$controller"; fi
 # button layouts of controllers that SDL does not know
 export PS2_PAD_LIST="${PS2_PAD_LIST:-$support/third_party/gamecontrollerdb/gamecontrollerdb.txt}"
+# The game draws every second field half a line lower. The window shows both where they belong and mixes them only where the picture stands still. 0 switches it off.
+if (( ! headless )); then export PS2_FIELD_LINES=${PS2_FIELD_LINES:-1} PS2_FIELD_MOTION=${PS2_FIELD_MOTION:-1}; fi
 # this game does not pause by itself when its controller is lost, so it sees no empty port and need not set the controller up again
 export PS2_PAD_EMPTY="${PS2_PAD_EMPTY:-0}"
 args=(--disc "$disc" --game-dir "$data" --no-record)

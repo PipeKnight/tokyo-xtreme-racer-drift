@@ -1,0 +1,229 @@
+Field lines for the games that draw 224 lines for every field (PS2_FIELD_LINES=1)
+
+By PipeKnight, from Enthusia Professional Racing (MIT), placed in this project's engine without a change in what it does. Off without the setting.
+
+diff --git a/runtime/src/gs/gpu/blit.wgsl b/runtime/src/gs/gpu/blit.wgsl
+index a740bf9..40af3c2 100644
+--- a/runtime/src/gs/gpu/blit.wgsl
++++ b/runtime/src/gs/gpu/blit.wgsl
+@@ -8,7 +8,7 @@ struct Blit {
+     height: u32,
+     current: u32,
+     previous: u32,
+-    blend: u32,
++    blend: u32,  // bit 0: mix both fields; bits 8 to 15 and 16 to 23: rows by which the current and the previous one lie lower (PS2_FIELD_LINES)
+     out_width: u32,
+     out_height: u32,
+     options: u32,
+@@ -33,7 +33,8 @@ fn vs(@builtin(vertex_index) i: u32) -> VertexOut {
+ 
+ fn texel(base: u32, x: i32, y: i32) -> vec4<f32> {
+     let cx = u32(clamp(x, 0, i32(blit.width) - 1));
+-    let cy = u32(clamp(y, 0, i32(blit.height) - 1));
++    let lower = (blit.blend >> select(16u, 8u, base == blit.current)) & 255u;
++    let cy = u32(clamp(y - i32(lower), 0, i32(blit.height) - 1));
+     return unpack4x8unorm(pixels[base + cy * blit.width + cx]);
+ }
+ 
+@@ -63,7 +64,7 @@ fn sample(base: u32, uv: vec2<f32>) -> vec4<f32> {
+ 
+ fn scene(uv: vec2<f32>) -> vec3<f32> {
+     var c = sample(blit.current, uv).rgb;
+-    if (blit.blend != 0u) { c = (c + sample(blit.previous, uv).rgb) * 0.5; }
++    if ((blit.blend & 1u) != 0u) { c = (c + sample(blit.previous, uv).rgb) * 0.5; }
+     return c;
+ }
+ 
+@@ -164,7 +165,7 @@ fn luma(c: vec3<f32>) -> f32 { return dot(c, vec3<f32>(0.299, 0.587, 0.114)); }
+ // The colour of one source pixel (no blending between pixels): the cheap read the edge test uses.
+ fn scene_texel(x: i32, y: i32) -> vec3<f32> {
+     var c = texel(blit.current, x, y).rgb;
+-    if (blit.blend != 0u) { c = (c + texel(blit.previous, x, y).rgb) * 0.5; }
++    if ((blit.blend & 1u) != 0u) { c = (c + texel(blit.previous, x, y).rgb) * 0.5; }
+     return c;
+ }
+ 
+diff --git a/runtime/src/gs/gpu/gpu.cpp b/runtime/src/gs/gpu/gpu.cpp
+index a9f836c..3bb48fd 100644
+--- a/runtime/src/gs/gpu/gpu.cpp
++++ b/runtime/src/gs/gpu/gpu.cpp
+@@ -122,7 +122,10 @@ std::uint32_t g_scale = 1, g_copy_words = 1u << 20, g_field_words = 1u << 19;
+ std::uint32_t g_sharp_2d = 1;
+ bool g_scale_edges = true;  // PS2_SCALE_EDGES=0: upscaled 2D pieces drawn as triangles may read past their texels (EDGE_CLAMP in gs.wgsl)
+ 
++bool g_low_field[2] = {};  // DisplaySource::low_field of the two pictures in the scratch buffer
+ std::uint32_t field_base(std::uint32_t field) { return g_copy_words + (field & 1u) * g_field_words; }
++// Blit::blend of blit.wgsl for the picture g_field: half a field line is one line of the full picture, g_scale rows
++std::uint32_t blend_word(bool mix) { return (mix ? 1u : 0u) | (g_low_field[g_field & 1u] ? g_scale << 8 : 0u) | (g_low_field[(g_field + 1) & 1u] ? g_scale << 16 : 0u); }
+ 
+ bool g_timestamps = false;
+ std::uint32_t g_vendor_id = 0;  // PCI vendor id of the chosen adapter (0x8086 Intel), 0 when unknown
+@@ -6926,12 +6929,13 @@ void set_scale(std::uint32_t new_scale) {
+     }
+     if (g_last_src.width > 0 && g_last_src.height > 0 && g_blit_params) {
+         const std::uint32_t current = field_base(g_field), previous = field_base(g_field + 1);
++        g_low_field[g_field & 1u] = g_last_src.low_field;
+         const std::uint32_t param = display_params(g_last_src, current);
+         push_display(g_last_src, current, param);
+         const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);
+         const float aspect = wide::aspect(g_options.widescreen);
+         const float vw = std::min(sw, sh * aspect), vh = vw / aspect;
+-        const std::uint32_t blit[8] = {g_last_src.width * g_scale, g_last_src.height * g_scale, current, previous, 0u, static_cast<std::uint32_t>(vw), static_cast<std::uint32_t>(vh), ps2::video_options()};
++        const std::uint32_t blit[8] = {g_last_src.width * g_scale, g_last_src.height * g_scale, current, previous, blend_word(false), static_cast<std::uint32_t>(vw), static_cast<std::uint32_t>(vh), ps2::video_options()};
+         wgpuQueueWriteBuffer(g_queue, g_blit_params, 0, blit, sizeof blit);
+         ++g_field;
+         g_have_previous = true;
+@@ -7023,12 +7027,13 @@ bool present(const DisplaySource &src) {
+     const std::uint32_t current = field_base(g_field), previous = field_base(g_field + 1);
+     static const bool weave_off = std::getenv("PS2_NO_DEINTERLACE") != nullptr;
+     const bool blend = src.halved && g_have_previous && g_last_width == src.width && g_last_height == src.height && !weave_off;
++    g_low_field[g_field & 1u] = src.low_field;
+     const std::uint32_t param = display_params(src, current);
+     push_display(src, current, param);
+     const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);
+     const float aspect = wide::aspect(g_options.widescreen);
+     const float vw = std::min(sw, sh * aspect), vh = vw / aspect;
+-    const std::uint32_t blit[8] = {src.width * g_scale, src.height * g_scale, current, previous, blend ? 1u : 0u, static_cast<std::uint32_t>(vw), static_cast<std::uint32_t>(vh), ps2::video_options()};
++    const std::uint32_t blit[8] = {src.width * g_scale, src.height * g_scale, current, previous, blend_word(blend), static_cast<std::uint32_t>(vw), static_cast<std::uint32_t>(vh), ps2::video_options()};
+     post::drain();  // the last picture is presented before this one's acquire
+     std::memcpy(post::g_blit, blit, sizeof blit);  // written by the next submit (its job with the submit thread), before the frame's other writes
+     post::g_blit_pending = true;
+@@ -7267,7 +7272,7 @@ struct Copy {
+     WGPUBuffer buffer = nullptr;
+     std::uint64_t size = 0, order = 0;
+     std::uint32_t width = 0, height = 0;
+-    bool busy = false, ready = false, paired = false;
++    bool busy = false, ready = false, paired = false, low = false;
+ #ifdef _WIN32
+     WGPUSubmissionIndex submitted = 0;
+ #endif
+@@ -7275,7 +7280,7 @@ struct Copy {
+ Copy g_copies[3];
+ std::uint64_t g_copy_order = 0;
+ 
+-bool display_async(const DisplaySource &src, std::vector<std::uint32_t> &rgba, std::uint32_t &width, std::uint32_t &height, bool &paired_rows) {
++bool display_async(const DisplaySource &src, std::vector<std::uint32_t> &rgba, std::uint32_t &width, std::uint32_t &height, bool &paired_rows, bool pairs, bool &low_field) {
+     post::drain();
+     g_last_src = src;
+     apply_pending_scale();
+@@ -7326,7 +7331,7 @@ bool display_async(const DisplaySource &src, std::vector<std::uint32_t> &rgba, s
+     // A single interlaced circuit samples floor(y / 2) in the display shader.
+     // Send each unique row once. Preserve logical dimensions for diagnostics.
+     static const bool compact = os::env("PS2_GPU_PAIRED_ROWS") != "0";
+-    const bool paired = compact && g_scale >= 3 && !g_live && src.halved &&
++    const bool paired = compact && pairs && g_scale >= 3 && !g_live && src.halved &&
+                         !src.overlay.active && src.height % 2 == 0;
+     DisplaySource read = src;
+     if (paired) {
+@@ -7348,6 +7353,7 @@ bool display_async(const DisplaySource &src, std::vector<std::uint32_t> &rgba, s
+             rgba.resize(static_cast<std::size_t>(newest->width) * newest->height * (newest->paired ? 2 : 1));
+             // Slots can straddle a mode or scale switch. Use the submitted layout.
+             paired_rows = newest->paired;
++            low_field = newest->low;
+             std::memcpy(rgba.data(), mapped, bytes);
+             width = newest->width;
+             height = newest->height * (newest->paired ? 2 : 1);
+@@ -7393,6 +7399,7 @@ bool display_async(const DisplaySource &src, std::vector<std::uint32_t> &rgba, s
+         slot->width = src.width * g_scale;
+         slot->height = read.height * g_scale;
+         slot->paired = paired;
++        slot->low = src.low_field;
+         WGPUBufferMapCallbackInfo cb = WGPU_BUFFER_MAP_CALLBACK_INFO_INIT;
+         cb.mode = WGPUCallbackMode_AllowProcessEvents;
+         cb.callback = [](WGPUMapAsyncStatus status, WGPUStringView, void *copy, void *) {
+diff --git a/runtime/src/gs/gpu/gpu.hpp b/runtime/src/gs/gpu/gpu.hpp
+index b64a776..57887e4 100644
+--- a/runtime/src/gs/gpu/gpu.hpp
++++ b/runtime/src/gs/gpu/gpu.hpp
+@@ -14,6 +14,7 @@ struct DisplaySource {
+     std::uint32_t fbp, fbw, psm, dbx, dby, width, height;
+     bool halved;
+     DisplayOverlay overlay;
++    bool low_field = false;  // DisplayRegs::low_field
+ };
+ 
+ struct SurfaceTarget {
+@@ -54,7 +55,7 @@ void trip_read(std::uint32_t slot, std::uint32_t bytes, std::uint8_t *out);
+ void read_state(std::vector<std::uint32_t> &vram, std::uint32_t &scale, std::vector<std::uint32_t> &clut);
+ void write_state(const std::vector<std::uint32_t> &vram, std::uint32_t scale, const std::vector<std::uint32_t> &clut);
+ bool display(const DisplaySource &src, std::vector<std::uint32_t> &rgba, std::uint32_t &width, std::uint32_t &height);
+-bool display_async(const DisplaySource &src, std::vector<std::uint32_t> &rgba, std::uint32_t &width, std::uint32_t &height, bool &paired_rows);
++bool display_async(const DisplaySource &src, std::vector<std::uint32_t> &rgba, std::uint32_t &width, std::uint32_t &height, bool &paired_rows, bool pairs, bool &low_field);
+ bool attach_surface(const SurfaceTarget &target);
+ void resize_surface(std::uint32_t width, std::uint32_t height);
+ bool has_surface();
+diff --git a/runtime/src/gs/gs.cpp b/runtime/src/gs/gs.cpp
+index 33608a6..077f77a 100644
+--- a/runtime/src/gs/gs.cpp
++++ b/runtime/src/gs/gs.cpp
+@@ -1815,7 +1815,19 @@ double gpu_busy_ms() {
+ #endif
+ }
+ 
+-DisplayRegs display_regs() { return DisplayRegs{g_pmode, g_smode2, {g_dispfb[0], g_dispfb[1]}, {g_display[0], g_display[1]}}; }
++// PS2_FIELD_LINES=1, for games that draw 224 lines for every field and move every second field by half a line: a TV shows the lines of one
++// field between those of the other, so that text of 16 lines, 8 in each field, is complete. The window shows both fields at the same height and
++// mixes them, which blends neighbouring lines. With the setting the picture of the odd field lies half a line lower, as on a TV. It is wrong
++// for a game that draws both fields alike, whose picture would then only get softer. Pictures of --frames-dir hold one field and stay as they are.
++bool field_lines() {
++    static const char *value = std::getenv("PS2_FIELD_LINES");
++    static const bool on = value && std::strcmp(value, "1") == 0;
++    return on;
++}
++
++DisplayRegs display_regs() {
++    return DisplayRegs{g_pmode, g_smode2, {g_dispfb[0], g_dispfb[1]}, {g_display[0], g_display[1]}, g_odd_field && (g_smode2 & 3u) == 3u && field_lines()};
++}
+ 
+ bool present() { return present(display_regs()); }
+ 
+@@ -1829,7 +1841,8 @@ bool present(const DisplayRegs &r) {
+     const std::uint32_t width = ((static_cast<std::uint32_t>(disp >> 32) & 0xFFFu) + 1) / magh, height = display_height(disp, r.smode2);
+     if (!width || !height || width > 2048 || height > 2048) return true;
+     const gpu::DisplaySource src{(static_cast<std::uint32_t>(fb) & 0x1FFu) * 32, static_cast<std::uint32_t>(fb >> 9) & 0x3Fu, static_cast<std::uint32_t>(fb >> 15) & 0x1Fu,
+-                                 static_cast<std::uint32_t>(fb >> 32) & 0x7FFu, static_cast<std::uint32_t>(fb >> 43) & 0x7FFu, width, height, (r.smode2 & 3u) == 3u, display_overlay(r.pmode, r.smode2, r.dispfb[0], r.display[0], r.display[1])};
++                                 static_cast<std::uint32_t>(fb >> 32) & 0x7FFu, static_cast<std::uint32_t>(fb >> 43) & 0x7FFu, width, height, (r.smode2 & 3u) == 3u, display_overlay(r.pmode, r.smode2, r.dispfb[0], r.display[0], r.display[1]),
++                                 r.low_field};
+     return gpu::present(src);
+ #else
+     return false;
+@@ -1907,6 +1920,8 @@ bool copy_frame(const DisplayRegs &r, std::vector<std::uint32_t> &rgba, std::uin
+     static std::uint32_t previous_stride = 0;
+     bool paired = false;
+     bool got = false;
++    bool low_field = r.low_field;  // of the picture that comes back, which can be an earlier one
++    std::uint32_t half_line = 1;   // rows of the picture in half a field line
+ #ifdef PS2_GPU
+     if (gpu_on() && !cpu_raster()) {
+         const int circuit = (r.pmode & 2u) ? 1 : (r.pmode & 1u) ? 0 : -1;
+@@ -1916,12 +1931,16 @@ bool copy_frame(const DisplayRegs &r, std::vector<std::uint32_t> &rgba, std::uin
+         const std::uint32_t w = ((static_cast<std::uint32_t>(disp >> 32) & 0xFFFu) + 1) / magh, h = display_height(disp, r.smode2);
+         if (!w || !h || w > 2048 || h > 2048) return false;
+         const gpu::DisplaySource src{(static_cast<std::uint32_t>(fb) & 0x1FFu) * 32, static_cast<std::uint32_t>(fb >> 9) & 0x3Fu, static_cast<std::uint32_t>(fb >> 15) & 0x1Fu,
+-                                     static_cast<std::uint32_t>(fb >> 32) & 0x7FFu, static_cast<std::uint32_t>(fb >> 43) & 0x7FFu, w, h, (r.smode2 & 3u) == 3u, display_overlay(r.pmode, r.smode2, r.dispfb[0], r.display[0], r.display[1])};
+-        got = gpu::display_async(src, rgba, width, height, paired);
++                                     static_cast<std::uint32_t>(fb >> 32) & 0x7FFu, static_cast<std::uint32_t>(fb >> 43) & 0x7FFu, w, h, (r.smode2 & 3u) == 3u, display_overlay(r.pmode, r.smode2, r.dispfb[0], r.display[0], r.display[1]),
++                                     r.low_field};
++        got = gpu::display_async(src, rgba, width, height, paired, !field_lines(), low_field);
++        half_line = height / h;
+     } else
+ #endif
+         got = display(r, rgba, width, height);
+     if (!got) return false;
++    if (const std::size_t down = static_cast<std::size_t>(half_line) * width; low_field && down < rgba.size())  // PS2_FIELD_LINES; its fields are never paired
++        std::memmove(rgba.data() + down, rgba.data(), (rgba.size() - down) * 4);
+     static const bool weave_off = std::getenv("PS2_NO_DEINTERLACE") != nullptr;
+     const bool blend = (r.smode2 & 3u) == 3u && !weave_off;
+     const bool same_size = previous.size() == rgba.size();
+diff --git a/runtime/src/gs/gs.hpp b/runtime/src/gs/gs.hpp
+index b203693..8ffbffb 100644
+--- a/runtime/src/gs/gs.hpp
++++ b/runtime/src/gs/gs.hpp
+@@ -115,6 +115,7 @@ struct DisplayOverlay {
+ 
+ struct DisplayRegs {
+     std::uint64_t pmode, smode2, dispfb[2], display[2];
++    bool low_field = false;  // show the picture half a field line lower (PS2_FIELD_LINES)
+ };
+ DisplayRegs display_regs();
+ 
